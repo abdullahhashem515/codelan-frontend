@@ -435,11 +435,11 @@ export const buildSeo = async (outDir) => {
 
   // Privacy — the summary mirrors src/pages/Privacy.jsx; keep the two in step.
   emit('/privacy', (lang) => (lang === 'en' ? {
-    meta: { title: `Privacy policy | ${BRAND_EN}`, description: 'What the Codelanco site collects and why: only the contact form details, used to reply to your request. No cookies, no tracking, no ads.', image: DEFAULT_IMAGE },
-    inner: `<article><h1>Privacy policy</h1><p>We collect only what you type into the contact form yourself: your name, email address, phone number (optional), project type and your message, and use it only to reply to your request.</p><p>The site uses no cookies and no tracking, advertising or analytics tools. We do not sell your data or share it with anyone for marketing.</p></article>${homeLinkIn('en')}`,
+    meta: { title: `Privacy policy | ${BRAND_EN}`, description: 'What the Codelanco site collects and why: only the contact form details, used to reply to your request. No cookies, no ads; visits counted in aggregate only.', image: DEFAULT_IMAGE },
+    inner: `<article><h1>Privacy policy</h1><p>We collect only what you type into the contact form yourself: your name, email address, phone number (optional), project type and your message, and use it only to reply to your request.</p><p>The site uses no cookies and no advertising; visits are counted in aggregate with Cloudflare Web Analytics, which identifies no one. We do not sell your data or share it with anyone for marketing.</p></article>${homeLinkIn('en')}`,
   } : {
-    meta: { title: `سياسة الخصوصية | ${BRAND}`, description: 'ما يجمعه موقع كودلانكو ولماذا: بيانات نموذج التواصل فقط للرد على طلبك، بلا ملفات تعريف ارتباط ولا أدوات تتبّع أو إعلانات.', image: DEFAULT_IMAGE },
-    inner: `<article><h1>سياسة الخصوصية</h1><p>نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع، وتفاصيل رسالتك، ونستخدمها للرد على طلبك فقط.</p><p>لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات تتبّع أو إعلانات أو تحليلات، ولا نبيع بياناتك ولا نشاركها مع أي جهة لأغراض تسويقية.</p></article>${homeLinkIn('ar')}`,
+    meta: { title: `سياسة الخصوصية | ${BRAND}`, description: 'ما يجمعه موقع كودلانكو ولماذا: بيانات نموذج التواصل فقط للرد على طلبك، بلا ملفات تعريف ارتباط ولا إعلانات، والزيارات تُحصى بأرقام مجمّعة فقط.', image: DEFAULT_IMAGE },
+    inner: `<article><h1>سياسة الخصوصية</h1><p>نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع، وتفاصيل رسالتك، ونستخدمها للرد على طلبك فقط.</p><p>لا يستخدم الموقع ملفات تعريف الارتباط (Cookies) ولا أدوات إعلانات، ونحصي الزيارات بأرقام مجمّعة عبر Cloudflare Web Analytics دون تمييز أي زائر، ولا نبيع بياناتك ولا نشاركها مع أي جهة لأغراض تسويقية.</p></article>${homeLinkIn('ar')}`,
   }), { priority: '0.2', changefreq: 'yearly' });
 
   const alt = (u) => (u.alternates

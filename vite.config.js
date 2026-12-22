@@ -1,4 +1,5 @@
-import { defineConfig } from 'vite'
+import process from 'node:process'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { CSP_META, HTACCESS, HTACCESS_ASSETS } from './security.config.js'
 import { buildSeo } from './scripts/seo-build.mjs'
@@ -62,6 +63,24 @@ const CHUNK_GROUPS = {
   ],
 }
 
+// Cloudflare Web Analytics (cookieless). The site token comes from the build
+// environment — Cloudflare dashboard → Analytics & Logs → Web Analytics → the
+// site's JS snippet. It is a public identifier, not a secret, but it is kept
+// out of the code like any setting. Unset, no beacon is added. Malformed, the
+// build stops rather than ship a broken tag.
+const CF_BEACON_TOKEN = (process.env.VITE_CF_BEACON_TOKEN ?? loadEnv('production', process.cwd(), 'VITE_').VITE_CF_BEACON_TOKEN ?? '').trim()
+if (CF_BEACON_TOKEN && !/^[a-f0-9]{32}$/i.test(CF_BEACON_TOKEN)) throw new Error('VITE_CF_BEACON_TOKEN must be the 32-character hex token from the Web Analytics snippet')
+
+// Before </body>, deferred: it never delays the page. spa:true counts each
+// route change of the app as a page view.
+const analyticsBeacon = () => ({
+  name: 'codelanco-analytics',
+  apply: 'build',
+  transformIndexHtml: (html) => (CF_BEACON_TOKEN
+    ? html.replace('</body>', () => `    <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"${CF_BEACON_TOKEN}","spa":true}'></script>\n  </body>`)
+    : html),
+})
+
 // Production-only security: the CSP <meta> and the .htaccess with the full
 // headers (see security.config.js). Build-only because the dev server injects
 // inline scripts for hot reload, which the policy would — correctly — block.
@@ -76,6 +95,7 @@ const securityHeaders = () => ({
   ),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: '.htaccess', source: HTACCESS })
+    if (!CF_BEACON_TOKEN) this.warn('analytics: VITE_CF_BEACON_TOKEN not set — no Cloudflare Web Analytics beacon in this build')
     this.emitFile({ type: 'asset', fileName: 'assets/.htaccess', source: HTACCESS_ASSETS })
   },
 })
@@ -97,7 +117,7 @@ const seoPages = () => {
 }
 
 export default defineConfig({
-  plugins: [react(), securityHeaders(), seoPages()],
+  plugins: [react(), securityHeaders(), analyticsBeacon(), seoPages()],
   // Local development only. The backend's CORS allows codelanco.com alone, so
   // the dev app calls /api on its own origin and Vite forwards it server-side,
   // where CORS does not apply. The Origin header is dropped so the backend sees

@@ -15,7 +15,9 @@ const API_ORIGIN = 'https://back-end.codelanco.com';
 const SERVICE_SLUGS = Object.values(SERVICE_CONTENT).map(s => s.slug).join('|');
 
 // What the site actually loads, and nothing else:
-//  • scripts   — only its own bundle. No inline script, no eval. This is the
+//  • scripts   — its own bundle, plus Cloudflare's cookieless analytics
+//                beacon (vite.config.js) from Cloudflare's own host. No inline
+//                script, no eval. This is the
 //                line that makes an injected <script> or javascript: payload
 //                inert even if one got past everything else.
 //  • styles    — own CSS, plus inline: React and the toast library set styles
@@ -23,17 +25,18 @@ const SERVICE_SLUGS = Object.values(SERVICE_CONTENT).map(s => s.slug).join('|');
 //                vector the way script injection is.
 //  • images    — own files and any https host: project screenshots and
 //                uploads can live anywhere.
-//  • connect   — the API only. Script cannot send data anywhere else.
+//  • connect   — the API, and Cloudflare's analytics endpoint. Script
+//                cannot send data anywhere else.
 //  • fonts     — self-hosted.
 //  • frames    — the two video players only (motion-graphics work), and only
 //                after a visitor presses play (components/VideoEmbed).
 const CSP_DIRECTIVES = {
   'default-src': ["'self'"],
-  'script-src': ["'self'"],
+  'script-src': ["'self'", 'https://static.cloudflareinsights.com'],
   'style-src': ["'self'", "'unsafe-inline'"],
   'img-src': ["'self'", 'data:', 'blob:', 'https:'],
   'font-src': ["'self'"],
-  'connect-src': ["'self'", API_ORIGIN],
+  'connect-src': ["'self'", API_ORIGIN, 'https://cloudflareinsights.com'],
   'media-src': ["'self'", 'https:'],
   'object-src': ["'none'"],
   'frame-src': ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'],

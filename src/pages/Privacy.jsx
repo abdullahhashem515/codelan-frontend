@@ -13,14 +13,16 @@ const Footer = lazyWithRetry(() => import('../components/Footer'));
 // was written, not adapted from a template:
 //  • The only personal data collected is what a visitor types into the
 //    contact form: name, email, optional phone, project type, message.
-//  • No cookies are set. The browser keeps three things locally: the chosen
-//    language, light/dark mode, and a cached copy of the public site settings.
-//  • There are no analytics or advertising scripts.
+//  • No cookies are set. The browser keeps two things locally: light/dark
+//    mode and a cached copy of the public site settings (plus an unsent
+//    contact form, in that tab only). The language comes from the address.
+//  • Visits are counted with Cloudflare Web Analytics: cookieless, aggregate
+//    only. No advertising scripts.
 //  • Videos (motion-graphics work) come from YouTube or Vimeo, and their
 //    player is loaded only when the visitor presses play.
 // If any of that changes — analytics added, a newsletter, a new form — this
 // page has to change with it.
-const UPDATED = '2026-10-05';
+const UPDATED = '2026-12-22';
 
 const CONTENT = {
   ar: {
@@ -39,9 +41,10 @@ const CONTENT = {
         'لا نبيع بياناتك ولا نؤجّرها ولا نشاركها مع أي جهة لأغراض تسويقية.',
       ]],
       ['ملفات تعريف الارتباط والتخزين في متصفحك', [
-        'لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات تتبّع أو إعلانات أو تحليلات.',
-        'يحفظ الموقع في متصفحك ثلاثة أشياء فقط لتحسين تجربتك: اللغة التي اخترتها، والوضع الفاتح أو الداكن، ونسخة من إعدادات الموقع العامة لتسريع التحميل. تبقى هذه في جهازك، ويمكنك حذفها من إعدادات المتصفح في أي وقت.', 'وإن بدأت كتابة طلب في نموذج التواصل ولم ترسله، يبقى ما كتبته في هذه النافذة فقط حتى لا يضيع إن أعدت تحميل الصفحة، ويُحذف عند الإرسال أو عند إغلاق النافذة. لا يصلنا شيء منه قبل أن تضغط «إرسال الطلب».',
+        'لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات إعلانات، ولا أي أداة تتبّعك عبر المواقع.',
+        'يحفظ الموقع في متصفحك شيئين فقط لتحسين تجربتك: الوضع الفاتح أو الداكن، ونسخة من إعدادات الموقع العامة لتسريع التحميل. أما اللغة فيحددها عنوان الصفحة نفسه. تبقى هذه في جهازك، ويمكنك حذفها من إعدادات المتصفح في أي وقت.', 'وإن بدأت كتابة طلب في نموذج التواصل ولم ترسله، يبقى ما كتبته في هذه النافذة فقط حتى لا يضيع إن أعدت تحميل الصفحة، ويُحذف عند الإرسال أو عند إغلاق النافذة. لا يصلنا شيء منه قبل أن تضغط «إرسال الطلب».',
       ]],
+      ['إحصاءات الزيارات', ['نستخدم Cloudflare Web Analytics لمعرفة عدد الزيارات، والصفحات الأكثر قراءة، ومن أين يصل الزوار، ونوع الجهاز، وسرعة تحميل الصفحات. لا تضع هذه الأداة ملفات تعريف ارتباط ولا تحفظ شيئًا في متصفحك، ولا تميّزك كشخص؛ ما نراه أرقام مجمّعة فقط. وهي من Cloudflare التي يمرّ عبرها الموقع أصلًا.']],
       ['الروابط الخارجية', ['عند الضغط على رابط واتساب أو حساباتنا على مواقع التواصل، تنتقل إلى تلك الخدمات وتسري عليك سياسات الخصوصية الخاصة بها.']],
       ['الفيديوهات المضمّنة', ['بعض أعمالنا فيديوهات مستضافة على YouTube أو Vimeo. لا يُحمَّل مشغّل الفيديو ولا يتصل متصفحك بتلك الخدمة إلا عندما تضغط زر التشغيل بنفسك؛ عندها تسري سياسة خصوصية الخدمة المشغِّلة. نستخدم وضع YouTube المحسَّن للخصوصية (youtube-nocookie).']],
       ['حقوقك', ['يمكنك في أي وقت أن تطلب الاطلاع على البيانات التي أرسلتها لنا أو تصحيحها أو حذفها، بمراسلتنا على البريد أدناه.']],
@@ -65,9 +68,10 @@ const CONTENT = {
         'We do not sell, rent or share your data with anyone for marketing.',
       ]],
       ['Cookies and storage in your browser', [
-        'The website sets no cookies and uses no tracking, advertising or analytics tools.',
-        'It stores three things in your browser to improve your experience: your chosen language, light or dark mode, and a copy of the public site settings so pages load faster. They stay on your device, and you can clear them from your browser settings at any time.', 'If you start a request in the contact form and do not send it, what you typed is kept in that browser tab only, so a reload does not lose it; it is removed when you send it or close the tab. None of it reaches us until you press "Send request".',
+        'The website sets no cookies, runs no advertising, and uses nothing that follows you across sites.',
+        'It stores two things in your browser to improve your experience: light or dark mode, and a copy of the public site settings so pages load faster. The language is set by the page address itself. They stay on your device, and you can clear them from your browser settings at any time.', 'If you start a request in the contact form and do not send it, what you typed is kept in that browser tab only, so a reload does not lose it; it is removed when you send it or close the tab. None of it reaches us until you press "Send request".',
       ]],
+      ['Visit statistics', ['We use Cloudflare Web Analytics to see how many visits the site gets, which pages are read most, where visitors come from, the type of device and how fast pages load. It sets no cookies, stores nothing in your browser and does not identify you; what we see are aggregate numbers only. It comes from Cloudflare, which the site already runs through.']],
       ['External links', ['When you follow a WhatsApp link or one of our social media accounts, you move to those services and their own privacy policies apply.']],
       ['Embedded videos', ['Some of our work is video hosted on YouTube or Vimeo. The player is not loaded, and your browser does not contact that service, until you press play yourself; from then on that service’s privacy policy applies. We use YouTube’s privacy-enhanced mode (youtube-nocookie).']],
       ['Your rights', ['You can ask at any time to see, correct or delete the data you sent us, by emailing the address below.']],
