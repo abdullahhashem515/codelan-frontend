@@ -38,6 +38,8 @@ import { fromApiProject } from '../src/utils/project.js';
 import { safeImg } from '../src/utils/safeUrl.js';
 import { kindOf } from '../src/utils/workKinds.js';
 import { FEATURED_IDS, featuredFields } from '../src/utils/featuredIds.js';
+import { TRACKS, SHARED_FAQ } from '../src/content/services.js';
+import { fromApiService, isActiveService, groupByTrack, worksFor } from '../src/utils/serviceModel.js';
 
 export const SITE = 'https://codelanco.com';
 const API = 'https://back-end.codelanco.com/api';
@@ -207,12 +209,13 @@ export const buildSeo = async (outDir) => {
 
   // Home — what the company does, its services, and a link to every work and
   // article: for a crawler reading the HTML, the way to discover the rest.
+  const serviceModels = services.filter(isActiveService).map(fromApiService);
   const livePosts = posts.filter(p => (!p.status || p.status === 'published') && p.slug && /^[a-z0-9-]+$/i.test(p.slug));
   const liveProjects = projects.filter(p => (!p.status || p.status === 'active') && /^\d+$/.test(String(p.id)));
   const homeInner = [
     `<h1>${esc(settings?.company_name || BRAND)} — مواقع وأنظمة وشبكات تشغّل نشاطك</h1>`,
     '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
-    services.length ? `<h2>خدماتنا</h2><ul>${services.filter(x => x.is_active !== false && x.is_active !== 0).map(x => `<li><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p></li>`).join('')}</ul>` : '',
+    serviceModels.length ? `<h2>خدماتنا</h2>${groupByTrack(serviceModels).map(g => `${g.track ? `<h3>${esc(g.track.ar)}</h3><p>${esc(g.track.pitchAr)}</p>` : ''}<ul>${g.items.map(s => `<li>${s.content ? `<a href="/services/${s.content.slug}">${esc(s.title)}</a> — ${esc(s.content.outcomeAr)}` : `${esc(s.title)} — ${esc(s.desc)}`}</li>`).join('')}</ul>`).join('')}` : '',
     liveProjects.length ? `<h2>أعمالنا</h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
     livePosts.length ? `<h2>المدونة</h2><ul>${livePosts.map(p => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',
     settings ? `<h2>تواصل معنا</h2><p>${[settings.email, settings.phone, settings.address].filter(Boolean).map(esc).join(' · ')}</p>` : '',
@@ -296,6 +299,55 @@ export const buildSeo = async (outDir) => {
     }), projectInner));
     urls.push({ loc: url, lastmod: day(raw.updated_at || raw.created_at), priority: '0.8', changefreq: 'monthly' });
     report.projects++;
+  }
+
+  // Services — one page per service the site has content for
+  // (src/content/services.js), at the address its card links to.
+  const svcDir = path.join(outDir, 'services');
+  report.services = 0;
+  for (const s of serviceModels) {
+    const c = s.content;
+    if (!c) continue;
+    const url = `${SITE}/services/${c.slug}`;
+    const track = TRACKS.find(t => t.key === c.track);
+    const faq = [...c.faq, ...SHARED_FAQ];
+    const works = worksFor(s, projects).slice(0, 6);
+    const inner = [
+      `<article><h1>${esc(s.title)}</h1>`,
+      track ? `<p>${esc(track.ar)}</p>` : '',
+      `<p>${esc(c.outcomeAr)}</p>`,
+      `<h2>المشكلة</h2><p>${esc(c.problemAr)}</p>`,
+      `<h2>ما تستلمه</h2><ul>${c.deliverables.map(d => `<li>${esc(d.ar)}</li>`).join('')}</ul>`,
+      s.desc ? `<p>${esc(s.desc)}</p>` : '',
+      s.tags.length ? `<h2>التقنيات والأدوات</h2><ul>${s.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
+      works.length ? `<h2>أعمال ذات صلة</h2><ul>${works.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',
+      `<h2>أسئلة شائعة</h2>${faq.map(f => `<h3>${esc(f.qAr)}</h3><p>${esc(f.aAr)}</p>`).join('')}`,
+      `<p><a href="/#contact">ابدأ مشروعك</a></p></article>${homeLink}`,
+    ].join('');
+    fs.mkdirSync(svcDir, { recursive: true });
+    fs.writeFileSync(path.join(svcDir, `${c.slug}.html`), withContent(withSeo(shell, {
+      title: `${clip(s.title, 70)} | ${BRAND}`,
+      description: clip(`${c.outcomeAr} ${c.problemAr}`, 200),
+      url,
+      image: DEFAULT_IMAGE,
+      schema: [
+        {
+          '@type': 'Service',
+          name: s.title,
+          description: clip(s.desc || c.outcomeAr, 300),
+          serviceType: track?.ar,
+          url,
+          provider: { '@id': `${SITE}/#organization` },
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: faq.map(f => ({ '@type': 'Question', name: f.qAr, acceptedAnswer: { '@type': 'Answer', text: f.aAr } })),
+        },
+        breadcrumb([[BRAND, `${SITE}/`], ['خدماتنا', `${SITE}/#services`], [clip(s.title, 70), url]]),
+      ],
+    }), inner));
+    urls.push({ loc: url, priority: '0.8', changefreq: 'monthly' });
+    report.services++;
   }
 
   // Privacy — it used to be served the home page's title and description. The

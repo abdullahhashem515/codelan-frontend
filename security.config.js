@@ -6,7 +6,13 @@
 // still applies if a proxy ever strips them, and it works when the files are
 // served from somewhere that ignores .htaccess.
 
+import { SERVICE_CONTENT } from './src/content/services.js';
+
 const API_ORIGIN = 'https://back-end.codelanco.com';
+
+// The service pages' addresses (/services/<slug>). Only these fall back to the
+// app: any other /services/… is a real 404.
+const SERVICE_SLUGS = Object.values(SERVICE_CONTENT).map(s => s.slug).join('|');
 
 // What the site actually loads, and nothing else:
 //  • scripts   — only its own bundle. No inline script, no eval. This is the
@@ -77,7 +83,7 @@ ErrorDocument 404 /index.html
   RewriteRule ^(.+?)/?$ $1.html [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^(projects/[0-9]+|blog/[^/]+|privacy|admin(/.*)?)/?$ /index.html [L]
+  RewriteRule ^(projects/[0-9]+|blog/[^/]+|services/(${SERVICE_SLUGS})|privacy|admin(/.*)?)/?$ /index.html [L]
 </IfModule>
 
 # ── Security headers ────────────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import { getSocialIcon } from '../utils/socialIcons';
 import { EASE_EXPO } from '../utils/motion';
 import { SITE_NAME, NAV_LINKS } from '../utils/siteConfig';
 import { apiGetServices } from '../services/api';
+import { fromApiService, isActiveService } from '../utils/serviceModel';
 import { Logo } from './Navbar';
 import SectionLink from './SectionLink';
 import { useLenis } from './SmoothScrollProvider';
@@ -70,8 +71,8 @@ const Footer = () => {
   const WaIcon = SOCIAL_ICONS.whatsapp;
   const toTop = () => (lenis ? lenis.scrollTo(0) : window.scrollTo({ top: 0, behavior: 'smooth' }));
 
-  // Each service links to its own card (Services gives them ids). They all used
-  // to point at #services — six links doing the job of one.
+  // Each service links to its own page; one without a page (a new service the
+  // site has no content for yet) to its card on the home page.
   const [services, setServices] = useState([]);
   useEffect(() => {
     let active = true;
@@ -79,8 +80,10 @@ const Footer = () => {
       .then(res => {
         if (!active) return;
         setServices((res.data ?? [])
+          .filter(isActiveService)
           .map(s => ({
-            href: s.id ? `#service-${s.id}` : '#services',
+            // A page address for Link, or a home-page anchor for SectionLink.
+            href: fromApiService(s).content ? `/services/${fromApiService(s).content.slug}` : (s.id ? `#service-${s.id}` : '#services'),
             title: ar ? (s.title ?? '') : (s.title_en ?? s.title ?? ''),
           }))
           .filter(s => s.title));
@@ -193,14 +196,17 @@ const Footer = () => {
             >
               <div className={headCls}>{lbl.services}</div>
               <ul className="grid sm:grid-cols-2 gap-x-6 gap-y-3 list-none">
-                {services.map(s => (
-                  <li key={s.href + s.title}>
-                    <SectionLink to={s.href} className={linkCls}>
-                      <span>{s.title}</span>
-                      <LinkArrow size={13} aria-hidden="true" className="shrink-0 opacity-0 -translate-y-0.5 group-hover:opacity-100 transition-opacity" />
-                    </SectionLink>
-                  </li>
-                ))}
+                {services.map(s => {
+                  const To = s.href.startsWith('/') ? Link : SectionLink;
+                  return (
+                    <li key={s.href + s.title}>
+                      <To to={s.href} className={linkCls}>
+                        <span>{s.title}</span>
+                        <LinkArrow size={13} aria-hidden="true" className="shrink-0 opacity-0 -translate-y-0.5 group-hover:opacity-100 transition-opacity" />
+                      </To>
+                    </li>
+                  );
+                })}
               </ul>
             </motion.nav>
           )}

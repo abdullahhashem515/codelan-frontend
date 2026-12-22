@@ -24,7 +24,13 @@ const WIN_SEP = String.fromCharCode(92) // literal backslash, kept out of a rege
 // Icons can be one chunk only because iconMap no longer imports the whole
 // lucide library (see utils/iconRegistry.js) — before that, "all icons" was
 // a 740 KB file.
-const APP_CORE = /\/src\/(context|hooks|services)\/|\/src\/utils\/(?!icon(Map|Registry|Choices)|fieldImages|featuredWork)|\/src\/components\/(SectionLink|NoIndex)\.jsx/
+const APP_CORE = /\/src\/(context|hooks|services)\/|\/src\/utils\/(?!icon(Map|Registry|Choices)|fieldImages|featuredWork|serviceModel)|\/src\/components\/(SectionLink|NoIndex)\.jsx/
+// The icons utils/workKinds.js puts in its WORK_KINDS table. That table is
+// built when app-core is evaluated, so the icons must be in app-core too: left
+// in the entry chunk, they were still undefined at that moment (the entry
+// imports app-core, so app-core runs first), and any page showing a work of
+// that kind failed to render.
+const WORK_KIND_ICONS = /\/node_modules\/lucide-react\/dist\/esm\/icons\/(globe|smartphone|palette|clapperboard|megaphone|cctv|external-link|at-sign)\.mjs$/
 // The shared pieces that animate with framer-motion, grouped apart from
 // app-core: app-core is part of the first screen, and these in it made the
 // whole library load before the first paint. This group loads with the
@@ -51,7 +57,7 @@ const CHUNK_GROUPS = {
     // home page loaded up front; each icon now ships with the code that draws
     // it. (Dropping the group entirely broke chunk order at runtime.)
     { name: 'vendor-icons',  priority: 30, test: (id) => /\/node_modules\/(lucide-react\/dist\/esm\/(Icon|context|createLucideIcon|defaultAttributes|shared\/)|react-icons\/lib\/)/.test(norm(id)) },
-    { name: 'app-core',      priority: 10, test: (id) => APP_CORE.test(norm(id)) },
+    { name: 'app-core',      priority: 10, test: (id) => APP_CORE.test(norm(id)) || WORK_KIND_ICONS.test(norm(id)) },
     { name: 'motion-kit',    priority: 10, test: (id) => MOTION_KIT.test(norm(id)) },
   ],
 }
@@ -85,7 +91,7 @@ const seoPages = () => {
     configResolved(cfg) { outDir = cfg.build.outDir },
     async closeBundle() {
       const r = await buildSeo(outDir)
-      console.log(`\n  seo: home ${r.home}; ${r.posts} article pages; ${r.projects} project pages; sitemap ${r.sitemap} urls; api ${r.api}`)
+      console.log(`\n  seo: home ${r.home}; ${r.posts} article pages; ${r.projects} project pages; ${r.services ?? 0} service pages; sitemap ${r.sitemap} urls; api ${r.api}`)
     },
   }
 }

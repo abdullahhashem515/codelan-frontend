@@ -1,105 +1,55 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useLang } from '../context/LangContext';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { apiGetServices, apiGetProjects } from '../services/api';
-import { WORK_KINDS, kindOf } from '../utils/workKinds';
 import { requestPortfolioTab } from '../utils/portfolioTab';
+import { fromApiService, isActiveService, groupByTrack, workTabsOf, workTabFor } from '../utils/serviceModel';
 import TiltCard from '../components/TiltCard';
 import { fadeUp, staggerContainer } from '../utils/motion';
 import ServiceArt from '../components/illustrations/ServiceArt';
-import { artKindFor, WORK_TABS_FOR_KIND } from '../components/illustrations/serviceKinds';
 
 const LABELS = {
-  ar: { title: 'خدماتنا', sub: 'نبني البرمجيات ونؤسّس الشبكات التي تعمل عليها — تحت سقف واحد.', seeWork: 'شاهد أعمالنا' },
-  en: { title: 'What We Do', sub: 'We build the software and lay the networks it runs on — under one roof.', seeWork: 'See our work' },
+  ar: { title: 'خدماتنا', sub: 'ثلاثة مسارات تحت سقف واحد: البرمجيات، والشبكات التي تعمل عليها، والتصميم والمحتوى.', seeWork: 'شاهد أعمالنا', details: 'تفاصيل الخدمة', get: 'تستلم' },
+  en: { title: 'What We Do', sub: 'Three tracks under one roof: software, the networks it runs on, and design and content.', seeWork: 'See our work', details: 'Service details', get: 'You get' },
 };
 
+// Shown only when the API fails or has no services. Same nine services, same
+// tracks: titles here are matched by serviceModel like the live ones.
 const FALLBACK = [
-  { icon: '⚡', title: 'تطوير تطبيقات الويب',       titleEn: 'Web Application Development',    desc: 'نبني تطبيقات ويب سريعة وموثوقة باستخدام أحدث التقنيات، مع التركيز على تجربة مستخدم استثنائية.', descEn: 'We build fast and reliable web apps using the latest technologies.',  tags: ['React', 'Next.js', 'Vue', 'TypeScript'] },
-  { icon: '🔧', title: 'تطوير الواجهة الخلفية',      titleEn: 'Backend Development',            desc: 'نصمم APIs قوية وقابلة للتوسع مع قواعد بيانات محسّنة وأنظمة موثوقة وآمنة.',                   descEn: 'We design powerful scalable APIs with optimized databases.',          tags: ['Laravel', 'ASP.NET Core', 'Node.js', 'MySQL'] },
-  { icon: '☁️', title: 'حلول SaaS والبنية التحتية', titleEn: 'SaaS Solutions & Infrastructure', desc: 'نطور منصات SaaS متكاملة وننشئ بنى تحتية سحابية مرنة وقابلة للتوسع.',                          descEn: 'We develop complete SaaS platforms and flexible cloud infrastructure.', tags: ['Docker', 'AWS', 'Citrix', 'Linux'] },
-  { icon: '📱', title: 'تطوير التطبيقات المتنقلة', titleEn: 'Mobile App Development',          desc: 'نصمم تطبيقات موبايل متعددة المنصات بتجارب مستخدم سلسة وأداء عالي.',                             descEn: 'We design cross-platform mobile apps with seamless UX.',              tags: ['Flutter', 'React Native', 'Dart'] },
-  { icon: '🛡️', title: 'الشبكات والربط البرمجي',     titleEn: 'Networks & System Integration',  desc: 'ندير ونصمم حلول شبكية آمنة ونقوم بدمج الأنظمة البرمجية مع البنية التحتية.',                    descEn: 'We manage and design secure network solutions.',                      tags: ['MikroTik', 'Cisco', 'Starlink', 'Ubiquiti'] },
-  { icon: '🎨', title: 'تصميم UI/UX',                titleEn: 'UI/UX Design',                   desc: 'نصمم واجهات مستخدم جذابة وتجارب رقمية استثنائية تعزز مشاركة المستخدم.',                          descEn: 'We design attractive interfaces and exceptional digital experiences.', tags: ['Figma', 'Prototyping', 'Design Systems'] },
-];
+  { title: 'تطوير وبرمجة أنظمة الويب', title_en: 'Web Systems Development', description: 'بناء أنظمة سحابية وتطبيقات ويب مخصصة لتلبية احتياجات الشركات، مع لوحات تحكم متكاملة.', description_en: 'Custom cloud systems and web applications, with integrated dashboards.', tags: 'React, Laravel' },
+  { title: 'تطوير تطبيقات الهواتف الذكية', title_en: 'Mobile Apps Development', description: 'تطبيقات سريعة لمنصتي أندرويد و iOS.', description_en: 'Fast apps for Android and iOS.', tags: 'Flutter, Dart' },
+  { title: 'الأمن السيبراني وحلول الشبكات', title_en: 'Cybersecurity & Network Solutions', description: 'تصميم وإدارة الشبكات وإعداد السيرفرات وتأمين نقل البيانات.', description_en: 'Network design and management, server setup and secure data transfer.', tags: 'MikroTik, Linux, VPN' },
+  { title: 'تأسيس البنية التحتية للشبكات', title_en: 'Network Infrastructure Setup', description: 'تمديدات UTP والألياف الضوئية وخزائن الشبكة والسويتشات.', description_en: 'UTP and fibre cabling, cabinets and switches.', tags: 'MikroTik, Fiber Optics' },
+  { title: 'تركيب أنظمة البدالات الشبكية', title_en: 'IP PBX Systems Installation', description: 'أنظمة اتصال داخلي تربط المكاتب والفروع.', description_en: 'Internal VoIP systems linking offices and branches.', tags: 'Grandstream, VoIP' },
+  { title: 'تركيب كاميرات المراقبة الأمنية', title_en: 'CCTV & Security Cameras Installation', description: 'كاميرات شبكية بتسجيل مركزي ومتابعة عن بُعد.', description_en: 'IP cameras with central recording and remote viewing.', tags: 'IP Cameras, NVR' },
+  { title: 'تصميم واجهات وتجربة المستخدم', title_en: 'UI/UX Design', description: 'تصاميم تسهّل تفاعل المستخدم مع الأنظمة والمنصات الرقمية.', description_en: 'Designs that make digital platforms easier to use.', tags: 'Figma' },
+  { title: 'إدارة حسابات التواصل الاجتماعي', title_en: 'Social Media Management', description: 'خطة محتوى شهرية ومنشورات منتظمة وتقارير أداء.', description_en: 'A monthly content plan, regular posts and performance reports.', tags: 'Instagram, Facebook' },
+  { title: 'تصميم البوسترات والموشن جرافيك', title_en: 'Posters & Motion Graphics', description: 'بوسترات وإعلانات وفيديوهات موشن جرافيك.', description_en: 'Posters, ads and motion-graphics videos.', tags: 'Photoshop, After Effects' },
+].map(fromApiService);
 
-
-// Match the projects grid: show a few tags, count the rest, keep card heights
-// even regardless of how many technologies a service lists.
-const TAGS_ON_CARD = 4;
-
-// The seven services are really two business lines — building software, and
-// laying the networks it runs on — but they arrive in one mixed list, so
-// "UI/UX design" sits between "cybersecurity" and "network infrastructure".
-// Grouping makes the shape of the company legible.
-//
-// Degrades on purpose: until the backend stores a category, every service
-// comes back uncategorised and the whole set renders as one group exactly as
-// it does today. Nothing waits on the column; it just gets better when it
-// lands.
-const GROUP_LABELS = {
-  software:       { ar: 'برمجة وتطوير',      en: 'Software' },
-  infrastructure: { ar: 'شبكات وبنية تحتية', en: 'Networks & Infrastructure' },
-  creative:       { ar: 'تصميم ومحتوى رقمي', en: 'Design & Digital Content' },
-};
-
-// The backend accepts only software / infrastructure as a category, so the
-// creative services (social media, posters & motion) are recognised by title —
-// the same matcher that picks their drawing — whatever category was saved.
-// A stored 'creative' is honoured too, for when the backend accepts it.
-const CREATIVE_KINDS = new Set(['social', 'motion']);
-const groupOf = (s) => (s.category === 'creative' || CREATIVE_KINDS.has(artKindFor(s)) ? 'creative' : s.category);
-
-const groupServices = (items) => {
-  const known = items.filter(s => GROUP_LABELS[groupOf(s)]);
-  if (known.length < 2) return [{ key: null, items }];
-
-  const order = Object.keys(GROUP_LABELS);
-  const groups = order
-    .map(key => ({ key, items: items.filter(s => groupOf(s) === key) }))
-    .filter(g => g.items.length > 0);
-
-  const ungrouped = items.filter(s => !GROUP_LABELS[groupOf(s)]);
-  // Uncategorised services lead, without a heading: while the core services
-  // have no category saved, they stay first and the creative group follows,
-  // instead of two new services opening the section.
-  if (ungrouped.length) groups.unshift({ key: null, items: ungrouped });
-  return groups;
-};
-
-const parseTags = (tags) => {
-  if (Array.isArray(tags)) return tags;
-  if (typeof tags === 'string' && tags) return tags.split(',').map(t => t.trim()).filter(Boolean);
-  return [];
-};
-
-const fromApi = (s) => ({
-  id:      s.id,
-  icon:    s.icon           ?? '⚡',
-  title:   s.title          ?? '',
-  titleEn: s.title_en       ?? '',
-  desc:    s.description    ?? '',
-  descEn:  s.description_en ?? '',
-  tags:    parseTags(s.tags),
-  category: s.category ?? '',
-});
+// Card widths by how many services a track has: four sit in a row on wide
+// screens, three otherwise; two or one stay centred (flex-wrap + justify-center).
+// Computed against the 1.5rem gap so rows fill exactly.
+const cardWidth = (count) => (count >= 4
+  ? 'w-full sm:w-[calc((100%-1.5rem)/2)] xl:w-[calc((100%-4.5rem)/4)]'
+  : 'w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)]');
 
 const Services = () => {
   const { lang } = useLang();
   // null until the API answers: the placeholder list used to render first and
-  // then be swapped for the real one (six cards becoming nine, different
-  // titles), which read as cards appearing late or out of order. The fallback
-  // is now shown only when the request fails or returns nothing.
+  // then be swapped for the real one, which read as cards appearing late or
+  // out of order. The fallback is shown only when the request fails or
+  // returns nothing.
   const [items, setItems] = useState(null);
   // Portfolio tabs that have published work — a card links to its examples
   // only when there are some to see.
   const [workTabs, setWorkTabs] = useState(() => new Set());
   const sectionRef = useRef(null);
 
-  // انتقال مرتبط بالتمرير (وليس فقط "دخل للشاشة فتلاشى مرة واحدة") — القسم
-  // كامل يرتفع/يكبر تدريجياً وهو يدخل من أسفل الشاشة، بحيث تتزامن حركته مع
-  // خروج الهيرو (نفس المنطق المطبّق هناك) فيبدو الانتقال بينهما متصلاً.
+  // انتقال مرتبط بالتمرير — القسم كامل يرتفع/يكبر تدريجياً وهو يدخل من أسفل
+  // الشاشة، فيبدو الانتقال بينه وبين خروج الهيرو متصلاً.
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start end', 'start 0.3'] });
   const enterY = useTransform(scrollYProgress, [0, 1], [90, 0]);
   const enterScale = useTransform(scrollYProgress, [0, 1], [0.96, 1]);
@@ -107,29 +57,23 @@ const Services = () => {
   useEffect(() => {
     apiGetServices()
       .then(res => {
-        const active = (res.data ?? []).filter(s => s.is_active !== false && s.is_active !== 0);
-        setItems(active.length > 0 ? active.map(fromApi) : FALLBACK);
+        const active = (res.data ?? []).filter(isActiveService);
+        setItems(active.length > 0 ? active.map(fromApiService) : FALLBACK);
       })
       .catch(() => setItems(FALLBACK));
     apiGetProjects()
-      .then(res => setWorkTabs(new Set((res.data ?? [])
-        .filter(p => !p.status || p.status === 'active')
-        .map(p => WORK_KINDS[kindOf(p.project_type ?? p.type)].tab))))
+      .then(res => setWorkTabs(workTabsOf(res.data)))
       .catch(() => {});
   }, []);
 
   const lbl = LABELS[lang];
-  const Arrow = lang === 'ar' ? ArrowLeft : ArrowRight;
-  const workTabFor = (srv) => (WORK_TABS_FOR_KIND[artKindFor(srv)] ?? []).find(t => workTabs.has(t));
   const ar = lang === 'ar';
-  const groups = items ? groupServices(items) : [];
+  const Arrow = ar ? ArrowLeft : ArrowRight;
+  const groups = items ? groupByTrack(items) : [];
 
   return (
     <section id="services" ref={sectionRef} className="py-24 px-6 relative z-10 bg-white dark:bg-[#050810]">
       <div className="max-w-7xl mx-auto">
-      {/* غلاف الدخول — العنوان وشبكة البطاقات يرتفعان/يكبران معاً كوحدة
-          واحدة بارتباط مباشر بتقدّم التمرير (enterY/enterScale)، بينما كل
-          بطاقة تحتفظ بتتابعها الخاص (stagger) داخل هذا الغلاف. */}
       <motion.div style={{ y: enterY, scale: enterScale }}>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -142,11 +86,8 @@ const Services = () => {
         <p className="text-gray-600 dark:text-slate-300 text-lg max-w-2xl mx-auto mb-16 leading-relaxed">{lbl.sub}</p>
       </motion.div>
 
-      {/* One reveal for the whole grid. Each group used to wait for its own
-          scroll trigger (with a -50px margin) and then stagger its cards 0.15s
-          apart, so the last cards of a group appeared over a second after the
-          first and the second group only once scrolled further. The cards now
-          all start together as soon as the grid enters the screen. */}
+      {/* One reveal for the whole grid: every card starts as soon as the grid
+          enters the screen, instead of each track waiting for its own trigger. */}
       <motion.div
         variants={staggerContainer(0.05)}
         initial="hidden"
@@ -155,80 +96,106 @@ const Services = () => {
         style={{ minHeight: items ? undefined : 600 }}
       >
       {groups.map((group, gi) => (
-        <div key={group.key ?? `g${gi}`} className={gi > 0 ? 'mt-16' : ''}>
-          {group.key && (
-            <motion.h3
-              variants={fadeUp}
-              className="flex items-center gap-4 mb-8 text-sm font-mono uppercase ltr:tracking-[0.18em] text-gray-500 dark:text-slate-400"
-            >
-              <span className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
-              {ar ? GROUP_LABELS[group.key].ar : GROUP_LABELS[group.key].en}
-              <span className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
-            </motion.h3>
+        <div key={group.track?.key ?? `g${gi}`} className={gi > 0 ? 'mt-20' : ''}>
+          {/* The track: its name, and one line on what it is for. */}
+          {group.track && (
+            <motion.div variants={fadeUp} className="mb-8 flex flex-col items-center text-center">
+              <h3 className="flex items-center gap-3 text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
+                <span aria-hidden="true" className="font-mono text-sm text-blue-600 dark:text-blue-400">0{gi + 1}</span>
+                {ar ? group.track.ar : group.track.en}
+              </h3>
+              <p className="mt-2 text-gray-600 dark:text-slate-400 max-w-xl leading-relaxed">
+                {ar ? group.track.pitchAr : group.track.pitchEn}
+              </p>
+            </motion.div>
           )}
-        <motion.div
-          variants={staggerContainer(0.05)}
-          className="flex flex-wrap justify-center gap-6"
-        >
-          {group.items.map((srv, idx) => (
-            <TiltCard
-              key={srv.id ?? idx}
-              // Anchor for the footer's service links, which now land on the
-              // card itself instead of all six pointing at the section heading.
-              id={srv.id ? `service-${srv.id}` : undefined}
-              variants={fadeUp}
-              // Three per row on desktop, two on tablets, one on phones. Widths are
-              // computed against the 1.5rem gap so rows fill exactly; flex-wrap with
-              // justify-center keeps a short last row centred instead of stranded
-              // at one edge (7 services = 3 + 3 + 1).
-              className="w-full sm:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] flex flex-col bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl relative overflow-hidden group hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-[transform,border-color] duration-300 hover:-translate-y-2 shadow-sm hover:shadow-[0_20px_60px_rgba(1,88,176,0.18)] dark:shadow-none dark:hover:shadow-[0_20px_60px_rgba(0,0,0,0.5)] cursor-default"
-            >
-              {/* One colour for every card. The cards used to rotate through blue,
-                  red and grey, which read as three categories that did not exist;
-                  the drawing now carries each card's identity instead. */}
-              <span
-                aria-hidden="true"
-                className="absolute top-0 inset-x-0 h-1 z-10 opacity-60 group-hover:opacity-100 transition-opacity duration-300"
-                style={{ background: 'linear-gradient(90deg, #0158B0, #1a7fff)' }}
-              />
+          <motion.div variants={staggerContainer(0.05)} className="flex flex-wrap justify-center gap-6">
+            {group.items.map((srv, idx) => {
+              const c = srv.content;
+              const tab = workTabFor(srv, workTabs);
+              const title = ar ? srv.title : (srv.titleEn || srv.title);
+              return (
+                <TiltCard
+                  key={srv.id ?? idx}
+                  // Anchor for the footer's service links.
+                  id={srv.id ? `service-${srv.id}` : undefined}
+                  variants={fadeUp}
+                  className={`${cardWidth(group.items.length)} flex flex-col bg-white dark:bg-[#111827] border border-gray-200 dark:border-white/10 rounded-2xl relative overflow-hidden group hover:border-blue-400/60 dark:hover:border-blue-500/40 transition-[transform,border-color] duration-300 hover:-translate-y-2 shadow-sm hover:shadow-[0_20px_60px_rgba(1,88,176,0.18)] dark:shadow-none dark:hover:shadow-[0_20px_60px_rgba(0,0,0,0.5)]`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 inset-x-0 h-1 z-10 opacity-60 group-hover:opacity-100 transition-opacity duration-300"
+                    style={{ background: 'linear-gradient(90deg, #0158B0, #1a7fff)' }}
+                  />
 
-              <ServiceArt service={srv} />
+                  <ServiceArt service={srv} />
 
-              <div className="relative flex flex-col flex-1 p-6 md:p-7">
-                <h3 className="text-xl font-bold mb-3 text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                  {lang === 'ar' ? srv.title : (srv.titleEn || srv.title)}
-                </h3>
-                <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed mb-6">
-                  {lang === 'ar' ? srv.desc : (srv.descEn || srv.desc)}
-                </p>
-                {srv.tags.length > 0 && (
-                  <div className="mt-auto flex flex-wrap gap-2">
-                    {srv.tags.slice(0, TAGS_ON_CARD).map((tag, tIdx) => (
-                      <span key={tIdx} className="font-mono text-xs px-2.5 py-1 rounded bg-gray-100 dark:bg-white/5 text-gray-600 dark:text-slate-300 border border-gray-200 dark:border-white/10 group-hover:border-blue-400 dark:group-hover:border-blue-500/30 group-hover:text-blue-600 dark:group-hover:text-blue-200 transition-[border-color,color] duration-200">
-                        {tag}
-                      </span>
-                    ))}
-                    {srv.tags.length > TAGS_ON_CARD && (
-                      <span className="font-mono text-xs px-2.5 py-1 text-gray-400 dark:text-slate-500">
-                        +{srv.tags.length - TAGS_ON_CARD}
-                      </span>
+                  <div className="relative flex flex-col flex-1 p-6">
+                    <h4 className="text-xl font-bold mb-3 text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors leading-snug">
+                      {title}
+                    </h4>
+
+                    {/* The problem first, in the visitor's words, then what
+                        changes. Without page content, the admin's description. */}
+                    {c ? (
+                      <>
+                        <p className="text-gray-500 dark:text-slate-400 text-sm leading-relaxed mb-2">{ar ? c.problemAr : c.problemEn}</p>
+                        <p className="text-gray-800 dark:text-slate-200 text-[0.95rem] font-medium leading-relaxed mb-5">{ar ? c.outcomeAr : c.outcomeEn}</p>
+                      </>
+                    ) : (
+                      <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed mb-5">{ar ? srv.desc : (srv.descEn || srv.desc)}</p>
                     )}
+
+                    {c?.deliverables?.length > 0 && (
+                      <div className="mb-5">
+                        <p className="text-xs font-semibold text-gray-500 dark:text-slate-400 mb-2">{lbl.get}</p>
+                        <ul className="space-y-1.5 text-sm text-gray-700 dark:text-slate-300">
+                          {c.deliverables.slice(0, 3).map((d, i) => (
+                            <li key={i} className="flex items-start gap-2">
+                              <Check size={15} aria-hidden="true" className="mt-1 shrink-0 text-blue-600 dark:text-blue-400" />
+                              <span>{ar ? d.ar : d.en}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Technologies: a secondary line, not the headline. */}
+                    {srv.tags.length > 0 && (
+                      <p dir="ltr" className={`mt-auto font-mono text-xs text-gray-400 dark:text-slate-500 leading-relaxed ${ar ? 'text-right' : 'text-left'}`}>
+                        {srv.tags.slice(0, 4).join(' · ')}
+                      </p>
+                    )}
+
+                    <div className={`${srv.tags.length > 0 ? 'mt-5' : 'mt-auto'} pt-4 border-t border-gray-100 dark:border-white/5 flex flex-wrap items-center gap-x-5 gap-y-2`}>
+                      {c && (
+                        <Link
+                          to={`/services/${c.slug}`}
+                          className="inline-flex items-center gap-1.5 min-h-11 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors no-underline"
+                        >
+                          {lbl.details}
+                          <span className="sr-only">: {title}</span>
+                          <Arrow size={15} aria-hidden="true" />
+                        </Link>
+                      )}
+                      {/* Opens the works filtered to this service; hidden when
+                          none is published. */}
+                      {tab && (
+                        <a
+                          href="#portfolio"
+                          onClick={() => requestPortfolioTab(tab)}
+                          className="inline-flex items-center min-h-11 text-sm font-medium text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors no-underline"
+                        >
+                          {lbl.seeWork}
+                          <span className="sr-only">: {title}</span>
+                        </a>
+                      )}
+                    </div>
                   </div>
-                )}
-                {workTabFor(srv) && (
-                  <a
-                    href="#portfolio"
-                    onClick={() => requestPortfolioTab(workTabFor(srv))}
-                    className={`${srv.tags.length > 0 ? 'mt-5' : 'mt-auto'} self-start inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 transition-colors`}
-                  >
-                    {lbl.seeWork}
-                    <Arrow size={15} aria-hidden="true" className="transition-transform duration-200 ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5" />
-                  </a>
-                )}
-              </div>
-            </TiltCard>
-          ))}
-        </motion.div>
+                </TiltCard>
+              );
+            })}
+          </motion.div>
         </div>
       ))}
       </motion.div>

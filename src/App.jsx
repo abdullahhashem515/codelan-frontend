@@ -27,6 +27,7 @@ if (typeof window !== 'undefined') {
 }
 // Lazy: the article body renderer is only needed once a visitor opens a post.
 const ArticleDetails = lazyWithRetry(withMotion(() => import('./pages/ArticleDetails')));
+const ServiceDetails = lazyWithRetry(withMotion(() => import('./pages/ServiceDetails')));
 const Privacy = lazyWithRetry(withMotion(() => import('./pages/Privacy')));
 const NotFound = lazyWithRetry(withMotion(() => import('./pages/NotFound')));
 
@@ -91,6 +92,13 @@ const PublicSite = () => {
             <PageTransition>
               <Suspense fallback={<AdminFallback />}>
                 <Privacy />
+              </Suspense>
+            </PageTransition>
+          } />
+          <Route path="/services/:slug" element={
+            <PageTransition>
+              <Suspense fallback={<AdminFallback />}>
+                <ServiceDetails />
               </Suspense>
             </PageTransition>
           } />
