@@ -129,31 +129,6 @@ body.is-admin #legal-line { display: none; }
   from { transform: translateY(0.45em); opacity: 0.35; }
 }
 
-/* As the hero scrolls away its content fades, shrinks a little and lifts, and a
-   veil darkens it. Tied to the page's scroll over the first screen height (the
-   hero is sticky, so a view() timeline on it would not move); where the browser
-   has no scroll-driven animations the hero simply scrolls. */
-@supports (animation-timeline: scroll()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .hero-exit, .hero-veil {
-      animation-timing-function: linear;
-      animation-fill-mode: both;
-      animation-timeline: scroll(root);
-      animation-range: 0 100svh;
-    }
-    .hero-exit { animation-name: hero-exit; }
-    .hero-veil { animation-name: hero-veil; }
-  }
-}
-@keyframes hero-exit {
-  0%, 55% { opacity: 1; transform: none; }
-  100%    { opacity: 0; transform: translateY(-80px) scale(0.92); }
-}
-@keyframes hero-veil {
-  0%, 25% { opacity: 0; }
-  100%    { opacity: 0.6; }
-}
-
 /* يعطّل التلاشي التلقائي الافتراضي لـ View Transitions API، بحيث تظهر فقط
    دائرة الكشف اليدوية (AnimatedThemeToggler) عند تبديل الوضع الداكن/الفاتح. */
 ::view-transition-old(root),

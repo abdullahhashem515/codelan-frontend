@@ -21,8 +21,8 @@ import { waLink, generalText } from '../utils/contactDraft';
 //
 // No framer-motion on this screen: its 44KB used to be part of the bundle
 // every visit downloads before the first paint. Entrances are CSS keyframes
-// (index.css: hero-rise, rise-in), the exit is a scroll-driven animation
-// (hero-exit, hero-veil), and the headline and subline never start invisible,
+// (index.css: hero-rise, rise-in). Leaving it is a plain scroll: no sticky
+// screen, no fade-out, no cut to the next section. The headline and subline never start invisible,
 // so the browser counts them as painted from the first frame.
 const LABELS = {
   ar: {
@@ -90,21 +90,6 @@ const Hero = () => {
   const [work, setWork] = useState(fromBoot);
   const sectionRef = useRef(null);
 
-  // Sticky from its bottom when taller than the screen (the works strip makes
-  // it so on most screens), so it is read in full and then covered by the next
-  // section sliding over it. Not sticky with reduced motion.
-  const [stickTop, setStickTop] = useState(0);
-  useEffect(() => {
-    const el = sectionRef.current;
-    if (!el) return undefined;
-    const measure = () => setStickTop(Math.min(0, window.innerHeight - el.offsetHeight));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener('resize', measure, { passive: true });
-    return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
-
   useEffect(() => {
     apiGetAchievements()
       .then(res => {
@@ -164,11 +149,9 @@ const Hero = () => {
       data-header="dark"
       ref={sectionRef}
       dir={ar ? 'rtl' : 'ltr'}
-      className={`${reduceMotion ? 'relative' : 'sticky'} z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-28 pb-10 [@media(min-height:800px)]:pt-32`}
-      style={{ backgroundColor: HERO_BG, top: stickTop }}
+      className={`relative z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-28 pb-10 [@media(min-height:800px)]:pt-32`}
+      style={{ backgroundColor: HERO_BG }}
     >
-      {/* A veil that darkens the hero as it recedes under the next section. */}
-      <div aria-hidden="true" className="hero-veil absolute inset-0 z-30 pointer-events-none bg-black opacity-0" />
 
       {/* Background: a network of nodes and packets (paused off screen, with
           reduced motion and on weak devices), a wide light behind the headline,
@@ -185,14 +168,14 @@ const Hero = () => {
         style={{ background: 'radial-gradient(ellipse 35% 30% at 85% 88%, rgba(220,27,28,0.10), transparent 70%)' }}
       />
 
-      <div className="hero-exit relative z-20 w-full max-w-5xl mx-auto flex flex-col items-center text-center">
-        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.4] tracking-tight text-white px-2 mb-6 [@media(min-height:800px)]:mb-8">
+      <div className="relative z-20 w-full max-w-5xl mx-auto flex flex-col items-center text-center">
+        <h1 className="text-[1.75rem]/[1.6] sm:text-4xl/[1.6] md:text-[2.75rem]/[1.6] lg:text-5xl/[1.6] font-bold text-white px-2 mb-5 [@media(min-height:800px)]:mb-6">
           <span className={`block ${enterText}`}>{t.headline[0]}</span>
           <span className={`block ${enterText}`} style={{ ...rise(90), color: HIGHLIGHT }}>{t.headline[1]}</span>
         </h1>
 
         <p
-          className={`text-base sm:text-lg md:text-xl text-slate-300 max-w-[40rem] leading-relaxed mb-9 [@media(min-height:800px)]:mb-11 ${enterText}`}
+          className={`text-base md:text-lg text-slate-300 max-w-[38rem] leading-loose mb-9 [@media(min-height:800px)]:mb-11 ${enterText}`}
           style={rise(180)}
         >
           {t.sub}

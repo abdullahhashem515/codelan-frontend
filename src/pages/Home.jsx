@@ -26,7 +26,6 @@ import DeferredSection from '../components/DeferredSection';
 import { withMotion } from '../utils/withMotion';
 import { FIELD_IMAGES } from '../utils/fieldImages';
 import { BOOT } from '../utils/boot';
-import { useHeroSlide } from '../hooks/useHeroSlide';
 
 // Keeps the section's reserved height while its code downloads. It used to be
 // a 192px strip: the placeholder (900px and more) was swapped for it, the next
@@ -36,7 +35,7 @@ import { useHeroSlide } from '../hooks/useHeroSlide';
 const SectionFallback = ({ minHeight = 0 }) => <div style={{ minHeight }} aria-hidden="true" />;
 
 const SECTIONS = [
-  { id: 'services',     minHeight: 900,  Component: Services,     transition: 'window', untilScroll: true },
+  { id: 'services',     minHeight: 900,  Component: Services,     transition: 'none',   untilScroll: true },
   { id: 'portfolio',    minHeight: 1000, Component: Portfolio,    transition: 'window' },
   { id: 'methodology',  minHeight: 2400, Component: Methodology,  transition: 'none'   },
   // Only on the page once photos exist in src/assets/field/ — an empty
@@ -67,9 +66,6 @@ const setOgMeta = (property, content) => {
 
 const Home = () => {
   const settings = useSettings();
-
-  // قطع مباشر من الهيرو إلى أول قسم — لا تمرير. انظر useHeroSlide.
-  useHeroSlide({ fromId: 'home', toId: SECTIONS[0].id });
 
   // The first section's code, fetched while the browser is idle, so that
   // mounting it on the first scroll does not wait on the network.
