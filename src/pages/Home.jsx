@@ -20,6 +20,7 @@ const Footer        = lazyWithRetry(() => import('../components/Footer'));
 import DeferredSection from '../components/DeferredSection';
 import SectionTransition from '../components/SectionTransition';
 import { FIELD_IMAGES } from '../utils/fieldImages';
+import { BOOT } from '../utils/boot';
 import { useHeroSlide } from '../hooks/useHeroSlide';
 
 // Keeps the section's reserved height while its code downloads. It used to be
@@ -36,7 +37,11 @@ const SECTIONS = [
   // Only on the page once photos exist in src/assets/field/ — an empty
   // placeholder would otherwise reserve 900px of nothing.
   ...(FIELD_IMAGES.length ? [{ id: 'field', minHeight: 900, Component: FieldGallery, transition: 'window' }] : []),
-  { id: 'testimonials', minHeight: 700,  Component: Testimonials, transition: 'iris'   },
+  // Left out when the build found no published testimonials: the section
+  // rendered nothing, but its placeholder still reserved 700px of empty page
+  // until it mounted and collapsed — a blank band, then a jump. A testimonial
+  // added later appears from the next build on.
+  ...(BOOT.testimonialCount === 0 ? [] : [{ id: 'testimonials', minHeight: 700, Component: Testimonials, transition: 'iris' }]),
   { id: 'blog',         minHeight: 900,  Component: Blog,         transition: 'iris'   },
   { id: 'contact',      minHeight: 900,  Component: Contact,      transition: 'side'   },
 ];

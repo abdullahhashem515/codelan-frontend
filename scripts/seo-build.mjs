@@ -54,7 +54,44 @@ const absolute = (url) => {
   return u.startsWith('/') ? `${SITE}${u}` : u;
 };
 
-const seoBlock = ({ title, description, url, image, type = 'website', published }) => [
+// Structured data (schema.org JSON-LD). A data block, never executed, so the
+// CSP's script-src 'self' does not apply to it. Only facts the API holds are
+// used — no ratings, prices or opening hours that nobody has confirmed. The
+// social profiles (sameAs) are left out on purpose until the owner confirms
+// them: the saved ones use the old "codelan" handle.
+const jsonLd = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+
+const breadcrumb = (items) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
+});
+
+const organization = (settings, services) => {
+  const org = {
+    '@type': 'ProfessionalService',
+    '@id': `${SITE}/#organization`,
+    name: settings?.company_name || BRAND,
+    alternateName: settings?.company_name_en || 'Codelanco',
+    url: `${SITE}/`,
+    description: settings?.description || undefined,
+    logo: safeImg(settings?.logo_url) || `${SITE}/logo.png`,
+    image: absolute(settings?.og_image),
+    email: settings?.email || undefined,
+    telephone: settings?.phone ? String(settings.phone).replace(/[^\d+]/g, '') : undefined,
+    address: { '@type': 'PostalAddress', addressLocality: 'المكلا', addressRegion: 'حضرموت', addressCountry: 'YE' },
+  };
+  const active = services.filter(x => x.is_active !== false && x.is_active !== 0 && x.title);
+  if (active.length) {
+    org.hasOfferCatalog = {
+      '@type': 'OfferCatalog',
+      name: 'خدماتنا',
+      itemListElement: active.map(x => ({ '@type': 'Offer', itemOffered: { '@type': 'Service', name: x.title, description: x.description || undefined } })),
+    };
+  }
+  return org;
+};
+
+const seoBlock = ({ title, description, url, image, type = 'website', published, schema }) => [
   `<title>${esc(title)}</title>`,
   `<meta name="description" content="${esc(description)}" />`,
   `<link rel="canonical" href="${esc(url)}" />`,
@@ -68,6 +105,7 @@ const seoBlock = ({ title, description, url, image, type = 'website', published 
   ...(image === DEFAULT_IMAGE ? ['<meta property="og:image:width" content="1200" />', '<meta property="og:image:height" content="630" />'] : []),
   `<meta name="twitter:card" content="summary_large_image" />`,
   ...(published ? [`<meta property="article:published_time" content="${esc(published)}" />`] : []),
+  ...(schema ? [jsonLd({ '@context': 'https://schema.org', '@graph': schema })] : []),
 ].join('\n    ');
 
 const withSeo = (html, meta) => {
@@ -131,14 +169,16 @@ export const buildSeo = async (outDir) => {
   const urls = [{ loc: `${SITE}/`, priority: '1.0', changefreq: 'weekly' }];
   const report = { home: 'fallback tags', posts: 0, projects: 0, api: 'ok' };
 
-  let settings = null, posts = [], projects = [], achievements = [], services = [];
+  let settings = null, posts = [], projects = [], achievements = [], services = [], testimonials = null;
   try {
-    [settings, posts, projects, achievements, services] = await Promise.all([
+    [settings, posts, projects, achievements, services, testimonials] = await Promise.all([
       getJson('/settings').then(j => j?.data ?? null),
       getJson('/posts').then(list),
       getJson('/projects').then(list),
       getJson('/achievements').then(list).catch(() => []),
       getJson('/services').then(list).catch(() => []),
+      // null when unreachable: the page then keeps the section and decides at runtime.
+      getJson('/testimonials').then(list).catch(() => null),
     ]);
   } catch (e) {
     report.api = `unreachable (${e.message}) — fallbacks only`;
@@ -147,7 +187,12 @@ export const buildSeo = async (outDir) => {
   // Every page below is written from this shell, so all of them carry the
   // embedded data. Same list the hero shows: the first four, in admin order.
   if (settings || achievements.length) {
-    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4) });
+    // projectCount: the hero's "completed projects" figure follows the works
+    // actually published, instead of a number typed once in the admin panel
+    // (it said +10 while the portfolio showed 24).
+    const projectCount = projects.filter(p => !p.status || p.status === 'active').length;
+    const testimonialCount = Array.isArray(testimonials) ? testimonials.length : undefined;
+    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4), projectCount, testimonialCount });
     fs.writeFileSync(indexPath, shell);
     report.boot = `settings ${settings ? 'yes' : 'no'}, ${achievements.slice(0, 4).length} figures`;
   }
@@ -177,6 +222,7 @@ export const buildSeo = async (outDir) => {
         description: clip(description || 'نبني البرمجيات ونؤسّس الشبكات التي تعمل عليها — مواقع وأنظمة وتطبيقات، وشبكات وكاميرات وبدالات.', 200),
         url: `${SITE}/`,
         image: absolute(settings.og_image),
+        schema: [organization(settings, services)],
       }), homeInner));
       report.home = 'from admin SEO settings';
     }
@@ -197,6 +243,21 @@ export const buildSeo = async (outDir) => {
       image: absolute(p.image_url),
       type: 'article',
       published: p.published_at || p.created_at,
+      schema: [
+        {
+          '@type': 'Article',
+          headline: clip(p.title, 110),
+          description: clip(deriveExcerpt(p.excerpt, p.content), 200),
+          image: absolute(p.image_url),
+          datePublished: p.published_at || p.created_at || undefined,
+          dateModified: p.updated_at || undefined,
+          inLanguage: 'ar',
+          mainEntityOfPage: url,
+          author: { '@id': `${SITE}/#organization` },
+          publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND, logo: { '@type': 'ImageObject', url: `${SITE}/logo.png` } },
+        },
+        breadcrumb([[BRAND, `${SITE}/`], ['المدونة', `${SITE}/#blog`], [clip(p.title, 70), url]]),
+      ],
     }), articleInner));
     urls.push({ loc: url, lastmod: day(p.updated_at || p.created_at), priority: '0.7', changefreq: 'monthly' });
     report.posts++;
@@ -223,6 +284,7 @@ export const buildSeo = async (outDir) => {
       description: clip(pr.desc || pr.body || `${pr.title} — من أعمال ${BRAND}.`, 200),
       url,
       image: absolute(pr.image),
+      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', `${SITE}/#portfolio`], [clip(pr.title, 70), url]])],
     }), projectInner));
     urls.push({ loc: url, lastmod: day(raw.updated_at || raw.created_at), priority: '0.8', changefreq: 'monthly' });
     report.projects++;
