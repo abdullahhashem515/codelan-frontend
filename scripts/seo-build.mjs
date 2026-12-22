@@ -96,13 +96,20 @@ const organization = (settings, services) => {
   return org;
 };
 
-const seoBlock = ({ title, description, url, image, type = 'website', published, schema }) => [
+const seoBlock = ({ title, description, url, image, type = 'website', published, schema, lang = 'ar', alternates }) => [
   `<title>${esc(title)}</title>`,
   `<meta name="description" content="${esc(description)}" />`,
   `<link rel="canonical" href="${esc(url)}" />`,
+  // Each language names the other, and Arabic is the default for everyone else.
+  ...(alternates ? [
+    `<link rel="alternate" hreflang="ar" href="${esc(alternates.ar)}" />`,
+    `<link rel="alternate" hreflang="en" href="${esc(alternates.en)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${esc(alternates.ar)}" />`,
+  ] : []),
   `<meta property="og:type" content="${type}" />`,
-  `<meta property="og:site_name" content="${BRAND}" />`,
-  `<meta property="og:locale" content="ar_AR" />`,
+  `<meta property="og:site_name" content="${lang === 'en' ? 'Codelanco' : BRAND}" />`,
+  `<meta property="og:locale" content="${lang === 'en' ? 'en_US' : 'ar_AR'}" />`,
+  ...(alternates ? [`<meta property="og:locale:alternate" content="${lang === 'en' ? 'ar_AR' : 'en_US'}" />`] : []),
   `<meta property="og:title" content="${esc(title)}" />`,
   `<meta property="og:description" content="${esc(description)}" />`,
   `<meta property="og:url" content="${esc(url)}" />`,
@@ -239,38 +246,65 @@ export const buildSeo = async (outDir) => {
     report.boot = `settings ${settings ? 'yes' : 'no'}, ${achievements.slice(0, 4).length} figures`;
   }
 
-  // Home — what the company does, its services, and a link to every work and
-  // article: for a crawler reading the HTML, the way to discover the rest.
-  const serviceModels = services.filter(isActiveService).map(fromApiService);
-  const livePosts = posts.filter(p => (!p.status || p.status === 'published') && p.slug && /^[a-z0-9-]+$/i.test(p.slug));
-  const liveProjects = projects.filter(p => (!p.status || p.status === 'active') && /^\d+$/.test(String(p.id)));
-  const homeInner = [
-    `<h1>${esc(settings?.company_name || BRAND)} — مواقع وأنظمة وشبكات تشغّل نشاطك</h1>`,
-    '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
-    serviceModels.length ? `<h2>خدماتنا</h2>${groupByTrack(serviceModels).map(g => `${g.track ? `<h3>${esc(g.track.ar)}</h3><p>${esc(g.track.pitchAr)}</p>` : ''}<ul>${g.items.map(s => `<li>${s.content ? `<a href="/services/${s.content.slug}">${esc(s.title)}</a> — ${esc(s.content.outcomeAr)}` : `${esc(s.title)} — ${esc(s.desc)}`}</li>`).join('')}</ul>`).join('')}` : '',
-    liveProjects.length ? `<h2><a href="/projects">أعمالنا</a></h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
-    settings ? `<h2>تواصل معنا</h2><p>${[settings.email, settings.phone, settings.address].filter(Boolean).map(esc).join(' · ')}</p>` : '',
-    '<p><a href="/privacy">سياسة الخصوصية</a></p>',
-  ].join('');
-  fs.writeFileSync(indexPath, withContent(shell, homeInner));
-
-  // Home — the admin's SEO settings, when they are set.
-  if (settings) {
-    const title = settings.meta_title || null;
-    const description = settings.meta_description || null;
-    if (title || description) {
-      fs.writeFileSync(indexPath, withContent(withSeo(shell, {
-        title: title || `${BRAND} | برمجيات وشبكات`,
-        description: clip(description || 'نبني البرمجيات ونؤسّس الشبكات التي تعمل عليها — مواقع وأنظمة وتطبيقات، وشبكات وكاميرات وبدالات.', 200),
-        url: `${SITE}/`,
-        image: absolute(settings.og_image),
-        schema: [organization(settings, services)],
-      }), homeInner));
-      report.home = 'from admin SEO settings';
+  // ── Pages, in both languages ───────────────────────────────────────────────
+  // Arabic at the root, English under /en (src/utils/locale.js). Every page
+  // names its other-language twin (hreflang), and so does the sitemap.
+  const shellAr = shell;
+  const shellEn = shell.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">');
+  const BRAND_EN = settings?.company_name_en || 'Codelanco';
+  const brandOf = (lang) => (lang === 'en' ? BRAND_EN : BRAND);
+  const at = (lang, p) => (lang === 'en' ? (p === '/' ? '/en' : `/en${p}`) : p);
+  const abs = (lang, p) => `${SITE}${at(lang, p)}`;
+  const fileFor = (lang, p) => {
+    const rel = p === '/' ? 'index' : p.slice(1);
+    return path.join(outDir, ...(lang === 'en' ? (p === '/' ? ['en'] : ['en', ...rel.split('/')]) : rel.split('/'))) + '.html';
+  };
+  // p: the page's Arabic path; page(lang) returns { meta, inner } for it.
+  const emit = (p, page, sitemap) => {
+    for (const lang of ['ar', 'en']) {
+      const { meta, inner } = page(lang);
+      const file = fileFor(lang, p);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const html = withContent(withSeo(lang === 'en' ? shellEn : shellAr, {
+        ...meta, lang, url: abs(lang, p), alternates: { ar: abs('ar', p), en: abs('en', p) },
+      }), inner);
+      fs.writeFileSync(file, html);
+      urls.push({ ...sitemap, loc: abs(lang, p), alternates: { ar: abs('ar', p), en: abs('en', p) } });
     }
-  }
+  };
+  const tx = (lang, ar, en) => (lang === 'en' ? (en || ar) : ar);
+  const homeLinkIn = (lang) => `<p><a href="${at(lang, '/')}">${brandOf(lang)}</a></p>`;
 
-  // Articles
+  const serviceModels = services.filter(isActiveService).map(fromApiService);
+  const liveProjects = projects.filter(p => (!p.status || p.status === 'active') && /^\d+$/.test(String(p.id)));
+  const pTitle = (lang, p) => tx(lang, p.title, p.title_en);
+  const pDesc = (lang, p) => tx(lang, p.description, p.description_en);
+
+  // Home — what the company does, its services, and a link to every work: for
+  // a crawler reading the HTML, the way to discover the rest.
+  urls.length = 0;
+  emit('/', (lang) => {
+    const en = lang === 'en';
+    const inner = [
+      en ? `<h1>${esc(BRAND_EN)} — Websites, systems and networks that run your business</h1>`
+         : `<h1>${esc(settings?.company_name || BRAND)} — مواقع وأنظمة وشبكات تشغّل نشاطك</h1>`,
+      en ? '<p>Online stores, apps and management systems, plus networks, CCTV and phone systems — one team in Mukalla, serving Yemen and the Gulf.</p>'
+         : '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
+      serviceModels.length ? `<h2>${en ? 'Services' : 'خدماتنا'}</h2>${groupByTrack(serviceModels).map(g => `${g.track ? `<h3>${esc(en ? g.track.en : g.track.ar)}</h3><p>${esc(en ? g.track.pitchEn : g.track.pitchAr)}</p>` : ''}<ul>${g.items.map(s => `<li>${s.content ? `<a href="${at(lang, `/services/${s.content.slug}`)}">${esc(tx(lang, s.title, s.titleEn))}</a> — ${esc(en ? s.content.outcomeEn : s.content.outcomeAr)}` : `${esc(tx(lang, s.title, s.titleEn))} — ${esc(tx(lang, s.desc, s.descEn))}`}</li>`).join('')}</ul>`).join('')}` : '',
+      liveProjects.length ? `<h2><a href="${at(lang, '/projects')}">${en ? 'Our work' : 'أعمالنا'}</a></h2><ul>${liveProjects.map(p => `<li><a href="${at(lang, `/projects/${p.id}`)}">${esc(pTitle(lang, p))}</a>${pDesc(lang, p) ? ` — ${esc(pDesc(lang, p))}` : ''}</li>`).join('')}</ul>` : '',
+      settings ? `<h2>${en ? 'Contact' : 'تواصل معنا'}</h2><p>${[settings.email, settings.phone, en ? (settings.address_en || settings.address) : settings.address].filter(Boolean).map(esc).join(' · ')}</p>` : '',
+      `<p><a href="${at(lang, '/privacy')}">${en ? 'Privacy policy' : 'سياسة الخصوصية'}</a></p>`,
+    ].join('');
+    const title = en ? (settings?.meta_title_en || `${BRAND_EN} | Software & Networks`) : (settings?.meta_title || `${BRAND} | برمجيات وشبكات`);
+    const description = en
+      ? (settings?.meta_description_en || 'We build software and the networks it runs on — websites, systems and apps, plus networks, CCTV and phone systems.')
+      : (settings?.meta_description || 'نبني البرمجيات ونؤسّس الشبكات التي تعمل عليها — مواقع وأنظمة وتطبيقات، وشبكات وكاميرات وبدالات.');
+    return { inner, meta: { title, description: clip(description, 200), image: absolute(settings?.og_image), schema: settings ? [organization(settings, services)] : undefined } };
+  }, { priority: '1.0', changefreq: 'weekly' });
+  if (settings) report.home = 'from admin SEO settings';
+
+  // Articles — Arabic only, and no longer linked from the site: kept so that
+  // addresses already shared keep working.
   const blogDir = path.join(outDir, 'blog');
   for (const p of posts) {
     if (p.status && p.status !== 'published') continue;
@@ -278,7 +312,7 @@ export const buildSeo = async (outDir) => {
     const url = `${SITE}/blog/${p.slug}`;
     fs.mkdirSync(blogDir, { recursive: true });
     const articleInner = `<article><h1>${esc(p.title)}</h1>${p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}${bodyHtml(p.content)}</article>${homeLink}`;
-    fs.writeFileSync(path.join(blogDir, `${p.slug}.html`), withContent(withSeo(shell, {
+    fs.writeFileSync(path.join(blogDir, `${p.slug}.html`), withContent(withSeo(shellAr, {
       title: `${clip(p.title, 70)} | ${BRAND}`,
       description: clip(deriveExcerpt(p.excerpt, p.content), 200),
       url,
@@ -301,118 +335,119 @@ export const buildSeo = async (outDir) => {
         breadcrumb([[BRAND, `${SITE}/`], [clip(p.title, 70), url]]),
       ],
     }), articleInner));
-    urls.push({ loc: url, lastmod: day(p.updated_at || p.created_at), priority: '0.7', changefreq: 'monthly' });
+    urls.push({ loc: url, lastmod: day(p.updated_at || p.created_at), priority: '0.5', changefreq: 'yearly' });
     report.posts++;
   }
 
   // Projects
-  const projDir = path.join(outDir, 'projects');
   for (const raw of projects) {
     const pr = fromApiProject(raw);
     if (!pr.id || !/^\d+$/.test(String(pr.id))) continue;
-    const url = `${SITE}/projects/${pr.id}`;
-    fs.mkdirSync(projDir, { recursive: true });
-    const projectInner = [
-      `<article><h1>${esc(pr.title)}</h1>`,
-      pr.category ? `<p>${esc(pr.category)}</p>` : '',
-      pr.desc ? `<p>${esc(pr.desc)}</p>` : '',
-      paragraphs(pr.body),
-      pr.stack.length ? `<ul>${pr.stack.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
-      pr.url ? `<p><a href="${esc(pr.url)}" rel="noopener">${esc(pr.url)}</a></p>` : '',
-      `</article>${homeLink}`,
-    ].join('');
-    fs.writeFileSync(path.join(projDir, `${pr.id}.html`), withContent(withSeo(shell, {
-      title: `${clip(pr.title, 70)} | ${BRAND}`,
-      description: clip(pr.desc || pr.body || `${pr.title} — من أعمال ${BRAND}.`, 200),
-      url,
-      image: absolute(pr.image),
-      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', `${SITE}/projects`], [clip(pr.title, 70), url]])],
-    }), projectInner));
-    urls.push({ loc: url, lastmod: day(raw.updated_at || raw.created_at), priority: '0.8', changefreq: 'monthly' });
+    emit(`/projects/${pr.id}`, (lang) => {
+      const en = lang === 'en';
+      const title = tx(lang, pr.title, pr.titleEn);
+      const desc = tx(lang, pr.desc, pr.descEn);
+      const body = tx(lang, pr.body, pr.bodyEn);
+      const category = tx(lang, pr.category, pr.categoryEn);
+      const inner = [
+        `<article><h1>${esc(title)}</h1>`,
+        category ? `<p>${esc(category)}</p>` : '',
+        desc ? `<p>${esc(desc)}</p>` : '',
+        paragraphs(body),
+        pr.stack.length ? `<ul>${pr.stack.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
+        pr.url ? `<p><a href="${esc(pr.url)}" rel="noopener">${esc(pr.url)}</a></p>` : '',
+        `</article>${homeLinkIn(lang)}`,
+      ].join('');
+      return { inner, meta: {
+        title: `${clip(title, 70)} | ${brandOf(lang)}`,
+        description: clip(desc || body || (en ? `${title} — a project by ${BRAND_EN}.` : `${title} — من أعمال ${BRAND}.`), 200),
+        image: absolute(pr.image),
+        schema: [breadcrumb([[brandOf(lang), abs(lang, '/')], [en ? 'Our work' : 'أعمالنا', abs(lang, '/projects')], [clip(title, 70), abs(lang, `/projects/${pr.id}`)]])],
+      } };
+    }, { lastmod: day(raw.updated_at || raw.created_at), priority: '0.8', changefreq: 'monthly' });
     report.projects++;
   }
 
   // Services — one page per service the site has content for
   // (src/content/services.js), at the address its card links to.
-  const svcDir = path.join(outDir, 'services');
   report.services = 0;
   for (const s of serviceModels) {
     const c = s.content;
     if (!c) continue;
-    const url = `${SITE}/services/${c.slug}`;
     const track = TRACKS.find(t => t.key === c.track);
     const faq = [...c.faq, ...SHARED_FAQ];
     const works = worksFor(s, projects).slice(0, 6);
-    const inner = [
-      `<article><h1>${esc(s.title)}</h1>`,
-      track ? `<p>${esc(track.ar)}</p>` : '',
-      `<p>${esc(c.outcomeAr)}</p>`,
-      `<h2>المشكلة</h2><p>${esc(c.problemAr)}</p>`,
-      `<h2>ما تستلمه</h2><ul>${c.deliverables.map(d => `<li>${esc(d.ar)}</li>`).join('')}</ul>`,
-      s.desc ? `<p>${esc(s.desc)}</p>` : '',
-      s.tags.length ? `<h2>التقنيات والأدوات</h2><ul>${s.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
-      works.length ? `<h2>أعمال ذات صلة</h2><ul>${works.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',
-      `<h2>أسئلة شائعة</h2>${faq.map(f => `<h3>${esc(f.qAr)}</h3><p>${esc(f.aAr)}</p>`).join('')}`,
-      `<p><a href="/#contact">ابدأ مشروعك</a></p></article>${homeLink}`,
-    ].join('');
-    fs.mkdirSync(svcDir, { recursive: true });
-    fs.writeFileSync(path.join(svcDir, `${c.slug}.html`), withContent(withSeo(shell, {
-      title: `${clip(s.title, 70)} | ${BRAND}`,
-      description: clip(`${c.outcomeAr} ${c.problemAr}`, 200),
-      url,
-      image: DEFAULT_IMAGE,
-      schema: [
-        {
-          '@type': 'Service',
-          name: s.title,
-          description: clip(s.desc || c.outcomeAr, 300),
-          serviceType: track?.ar,
-          url,
-          provider: { '@id': `${SITE}/#organization` },
-        },
-        {
-          '@type': 'FAQPage',
-          mainEntity: faq.map(f => ({ '@type': 'Question', name: f.qAr, acceptedAnswer: { '@type': 'Answer', text: f.aAr } })),
-        },
-        breadcrumb([[BRAND, `${SITE}/`], ['خدماتنا', `${SITE}/#services`], [clip(s.title, 70), url]]),
-      ],
-    }), inner));
-    urls.push({ loc: url, priority: '0.8', changefreq: 'monthly' });
+    emit(`/services/${c.slug}`, (lang) => {
+      const en = lang === 'en';
+      const title = tx(lang, s.title, s.titleEn);
+      const desc = tx(lang, s.desc, s.descEn);
+      const outcome = en ? c.outcomeEn : c.outcomeAr;
+      const problem = en ? c.problemEn : c.problemAr;
+      const q = (f) => (en ? f.qEn : f.qAr);
+      const a = (f) => (en ? f.aEn : f.aAr);
+      const url = abs(lang, `/services/${c.slug}`);
+      const inner = [
+        `<article><h1>${esc(title)}</h1>`,
+        track ? `<p>${esc(en ? track.en : track.ar)}</p>` : '',
+        `<p>${esc(outcome)}</p>`,
+        `<h2>${en ? 'The problem' : 'المشكلة'}</h2><p>${esc(problem)}</p>`,
+        `<h2>${en ? 'What you get' : 'ما تستلمه'}</h2><ul>${c.deliverables.map(d => `<li>${esc(en ? d.en : d.ar)}</li>`).join('')}</ul>`,
+        desc ? `<p>${esc(desc)}</p>` : '',
+        s.tags.length ? `<h2>${en ? 'Technologies and tools' : 'التقنيات والأدوات'}</h2><ul>${s.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '',
+        works.length ? `<h2>${en ? 'Related work' : 'أعمال ذات صلة'}</h2><ul>${works.map(p => `<li><a href="${at(lang, `/projects/${p.id}`)}">${esc(pTitle(lang, p))}</a></li>`).join('')}</ul>` : '',
+        `<h2>${en ? 'Frequently asked questions' : 'أسئلة شائعة'}</h2>${faq.map(f => `<h3>${esc(q(f))}</h3><p>${esc(a(f))}</p>`).join('')}`,
+        `<p><a href="${at(lang, '/')}#contact">${en ? 'Start your project' : 'ابدأ مشروعك'}</a></p></article>${homeLinkIn(lang)}`,
+      ].join('');
+      return { inner, meta: {
+        title: `${clip(title, 70)} | ${brandOf(lang)}`,
+        description: clip(`${outcome} ${problem}`, 200),
+        image: DEFAULT_IMAGE,
+        schema: [
+          { '@type': 'Service', name: title, description: clip(desc || outcome, 300), serviceType: track ? (en ? track.en : track.ar) : undefined, url, inLanguage: lang, provider: { '@id': `${SITE}/#organization` } },
+          { '@type': 'FAQPage', inLanguage: lang, mainEntity: faq.map(f => ({ '@type': 'Question', name: q(f), acceptedAnswer: { '@type': 'Answer', text: a(f) } })) },
+          breadcrumb([[brandOf(lang), abs(lang, '/')], [en ? 'Services' : 'خدماتنا', `${abs(lang, '/')}#services`], [clip(title, 70), url]]),
+        ],
+      } };
+    }, { priority: '0.8', changefreq: 'monthly' });
     report.services++;
   }
 
   // All works — /projects, every published work by kind, each linking to its
-  // page. The home page now shows six; this is where a crawler finds the rest.
+  // page. The home page shows six; this is where a crawler finds the rest.
   {
-    const url = `${SITE}/projects`;
     const byKind = WORK_TABS.filter(t => t.key !== 'all')
       .map(t => ({ t, items: liveProjects.filter(p => WORK_KINDS[kindOf(p.project_type ?? p.type)].tab === t.key) }))
       .filter(g => g.items.length);
-    const inner = `<h1>أعمالنا</h1><p>كل ما سلّمناه لعملائنا: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.</p>${byKind.map(g => `<h2>${esc(g.t.groupAr)}</h2><ul>${g.items.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>`).join('')}${homeLink}`;
-    fs.writeFileSync(path.join(outDir, 'projects.html'), withContent(withSeo(shell, {
-      title: `أعمالنا | ${BRAND}`,
-      description: clip(`${liveProjects.length} عملًا من أعمال ${BRAND}: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.`, 200),
-      url,
-      image: DEFAULT_IMAGE,
-      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', url]])],
-    }), inner));
-    urls.push({ loc: url, priority: '0.9', changefreq: 'weekly' });
+    emit('/projects', (lang) => {
+      const en = lang === 'en';
+      const inner = `<h1>${en ? 'Our work' : 'أعمالنا'}</h1><p>${en ? 'Everything we have delivered for our clients: websites and systems, apps, networks and CCTV, design and motion.' : 'كل ما سلّمناه لعملائنا: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.'}</p>${byKind.map(g => `<h2>${esc(en ? g.t.groupEn : g.t.groupAr)}</h2><ul>${g.items.map(p => `<li><a href="${at(lang, `/projects/${p.id}`)}">${esc(pTitle(lang, p))}</a>${pDesc(lang, p) ? ` — ${esc(pDesc(lang, p))}` : ''}</li>`).join('')}</ul>`).join('')}${homeLinkIn(lang)}`;
+      return { inner, meta: {
+        title: `${en ? 'Our work' : 'أعمالنا'} | ${brandOf(lang)}`,
+        description: clip(en
+          ? `${liveProjects.length} projects by ${BRAND_EN}: websites and systems, apps, networks and CCTV, design and motion.`
+          : `${liveProjects.length} عملًا من أعمال ${BRAND}: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.`, 200),
+        image: DEFAULT_IMAGE,
+        schema: [breadcrumb([[brandOf(lang), abs(lang, '/')], [en ? 'Our work' : 'أعمالنا', abs(lang, '/projects')]])],
+      } };
+    }, { priority: '0.9', changefreq: 'weekly' });
   }
 
-  // Privacy — it used to be served the home page's title and description. The
-  // summary mirrors src/pages/Privacy.jsx; keep the two in step.
-  fs.writeFileSync(path.join(outDir, 'privacy.html'), withContent(withSeo(shell, {
-    title: `سياسة الخصوصية | ${BRAND}`,
-    description: 'ما يجمعه موقع كودلانكو ولماذا: بيانات نموذج التواصل فقط للرد على طلبك، بلا ملفات تعريف ارتباط ولا أدوات تتبّع أو إعلانات.',
-    url: `${SITE}/privacy`,
-    image: DEFAULT_IMAGE,
-  }), `<article><h1>سياسة الخصوصية</h1><p>نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع (اختياري)، وتفاصيل رسالتك، ونستخدمها للرد على طلبك فقط.</p><p>لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات تتبّع أو إعلانات أو تحليلات، ولا نبيع بياناتك ولا نشاركها مع أي جهة لأغراض تسويقية.</p></article>${homeLink}`));
-  urls.push({ loc: `${SITE}/privacy`, priority: '0.2', changefreq: 'yearly' });
+  // Privacy — the summary mirrors src/pages/Privacy.jsx; keep the two in step.
+  emit('/privacy', (lang) => (lang === 'en' ? {
+    meta: { title: `Privacy policy | ${BRAND_EN}`, description: 'What the Codelanco site collects and why: only the contact form details, used to reply to your request. No cookies, no tracking, no ads.', image: DEFAULT_IMAGE },
+    inner: `<article><h1>Privacy policy</h1><p>We collect only what you type into the contact form yourself: your name, email address, phone number (optional), project type and your message, and use it only to reply to your request.</p><p>The site uses no cookies and no tracking, advertising or analytics tools. We do not sell your data or share it with anyone for marketing.</p></article>${homeLinkIn('en')}`,
+  } : {
+    meta: { title: `سياسة الخصوصية | ${BRAND}`, description: 'ما يجمعه موقع كودلانكو ولماذا: بيانات نموذج التواصل فقط للرد على طلبك، بلا ملفات تعريف ارتباط ولا أدوات تتبّع أو إعلانات.', image: DEFAULT_IMAGE },
+    inner: `<article><h1>سياسة الخصوصية</h1><p>نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع، وتفاصيل رسالتك، ونستخدمها للرد على طلبك فقط.</p><p>لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات تتبّع أو إعلانات أو تحليلات، ولا نبيع بياناتك ولا نشاركها مع أي جهة لأغراض تسويقية.</p></article>${homeLinkIn('ar')}`,
+  }), { priority: '0.2', changefreq: 'yearly' });
 
+  const alt = (u) => (u.alternates
+    ? `\n    <xhtml:link rel="alternate" hreflang="ar" href="${esc(u.alternates.ar)}" />\n    <xhtml:link rel="alternate" hreflang="en" href="${esc(u.alternates.en)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(u.alternates.ar)}" />`
+    : '');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${urls.map(u => `  <url>
-    <loc>${esc(u.loc)}</loc>${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}
+    <loc>${esc(u.loc)}</loc>${alt(u)}${u.lastmod ? `\n    <lastmod>${u.lastmod}</lastmod>` : ''}
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
   </url>`).join('\n')}

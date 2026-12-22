@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+// Links in the current language (/en/… on the English site).
+import Link from '../components/LocalLink';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useLang } from '../context/LangContext';

@@ -1,6 +1,8 @@
 import { useState, useEffect, Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+// Links in the current language (/en/… on the English site).
+import Link from '../components/LocalLink';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Maximize2 } from 'lucide-react';
 import Navbar from '../components/Navbar';

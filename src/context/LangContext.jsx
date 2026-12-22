@@ -1,19 +1,29 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { isAdminPath, langOfPath } from '../utils/locale';
 
-// Synchronous init — sets dir/lang on <html> before React renders to prevent flash
+// The public site's language comes from its address (utils/locale): /en/… is
+// English, the rest Arabic. The dashboard keeps the language it last used.
+const initialLang = () => {
+  try {
+    const p = window.location.pathname;
+    if (isAdminPath(p)) return localStorage.getItem('lang') || 'ar';
+    return langOfPath(p);
+  } catch { return 'ar'; }
+};
+
 try {
-  const _l = localStorage.getItem('lang') || 'ar';
-  document.documentElement.lang = _l;
-  document.documentElement.dir = _l === 'ar' ? 'rtl' : 'ltr';
+  const l = initialLang();
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
 } catch { /* no document (SSR/tests) — the language still applies in memory */ }
 
 const LangContext = createContext(null);
 
 export const LangProvider = ({ children }) => {
-  const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'ar');
+  const [lang, setLang] = useState(initialLang);
 
   useEffect(() => {
-    localStorage.setItem('lang', lang);
+    try { if (isAdminPath(window.location.pathname)) localStorage.setItem('lang', lang); } catch { /* storage blocked */ }
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);

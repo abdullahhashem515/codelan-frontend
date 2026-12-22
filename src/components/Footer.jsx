@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
+// Links in the current language (/en/… on the English site).
+import Link from './LocalLink';
+import { stripLang } from '../utils/locale';
 import { motion } from 'framer-motion';
 import { ArrowUp, ArrowUpLeft, ArrowUpRight, Clock } from 'lucide-react';
 import { useLang } from '../context/LangContext';
@@ -66,7 +69,7 @@ const Footer = () => {
   // Google finishes the page with no way to reach the company. Those pages get
   // a short call to action at the top of the footer.
   const { pathname } = useLocation();
-  const standalone = pathname !== '/';
+  const standalone = stripLang(pathname) !== '/';
   const lenis = useLenis();
   const wa = waLink(settings.whatsapp, generalText(ar));
   const WaIcon = SOCIAL_ICONS.whatsapp;

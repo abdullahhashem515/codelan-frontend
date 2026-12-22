@@ -1,6 +1,8 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useLang } from '../context/LangContext';
+import { stripLang, withLang } from '../utils/locale';
 import { useSettings } from '../context/SettingsContext';
 import { getSocialIcon } from '../utils/socialIcons';
 import { SITE_NAME, NAV_LINKS } from '../utils/siteConfig';
@@ -41,8 +43,12 @@ export const Logo = ({ settings }) => (
 );
 
 const Navbar = () => {
-  const { lang, setLang } = useLang();
+  const { lang } = useLang();
   const settings = useSettings();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The other language is the same page at its other address (utils/locale).
+  const switchLang = () => navigate(withLang(stripLang(location.pathname) + location.search + location.hash, lang === 'ar' ? 'en' : 'ar'));
 
   const [hoveredIdx, setHoveredIdx] = useState(null);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -234,7 +240,7 @@ const Navbar = () => {
 
             <button
               type="button"
-              onClick={() => setLang(ar ? 'en' : 'ar')}
+              onClick={switchLang}
               className={`px-2.5 py-2 text-sm font-medium ${ui.link} transition-[color,transform] duration-200 hover:scale-105 active:scale-95 motion-reduce:transform-none rounded-full ${focusRing}`}
               style={{ fontFamily: 'var(--font-en)' }}
             >
@@ -339,7 +345,7 @@ const Navbar = () => {
               <div className="flex justify-center items-center gap-4">
                 <button
                   type="button"
-                  onClick={() => setLang(ar ? 'en' : 'ar')}
+                  onClick={switchLang}
                   className={`h-12 px-5 rounded-full text-base font-semibold bg-gray-100 dark:bg-white/10 text-gray-700 dark:text-slate-200 ${tap} ${focusRing}`}
                   style={{ fontFamily: 'var(--font-en)' }}
                 >

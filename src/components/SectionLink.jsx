@@ -1,17 +1,15 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useLang } from '../context/LangContext';
+import { withLang } from '../utils/locale';
 
-// A link to a home-page section (#services, #contact, #home …) that works from
-// any page.
-//
-// On the home page it is a plain in-page anchor, which SmoothScrollProvider
-// picks up and scrolls to. Anywhere else — an article, a project — "#services"
-// points at nothing on that page, so the header's and footer's links silently
-// did nothing there. Off the home page it becomes a router link to "/#section";
-// ScrollToTop then scrolls to the section once the home page has rendered it.
+// A link to a section of the home page ("#services"). On the home page itself
+// it is a plain anchor; elsewhere it goes to the home page, in the current
+// language, and on to the section.
 const SectionLink = ({ to, children, ...rest }) => {
   const { pathname } = useLocation();
-  if (pathname === '/') return <a href={to} {...rest}>{children}</a>;
-  return <Link to={to === '#home' ? '/' : `/${to}`} {...rest}>{children}</Link>;
+  const { lang } = useLang();
+  if (pathname === '/' || pathname === '/en' || pathname === '/en/') return <a href={to} {...rest}>{children}</a>;
+  return <Link to={withLang(to === '#home' ? '/' : `/${to}`, lang)} {...rest}>{children}</Link>;
 };
 
 export default SectionLink;

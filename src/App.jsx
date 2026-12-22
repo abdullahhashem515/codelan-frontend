@@ -4,6 +4,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 import { useLang } from './context/LangContext';
+import { isAdminPath, langOfPath } from './utils/locale';
 import ScrollToTop from './components/ScrollToTop';
 import SmoothScrollProvider from './components/SmoothScrollProvider';
 import BrandedLoader from './components/BrandedLoader';
@@ -72,6 +73,23 @@ const PageTransition = ({ children }) => {
   );
 };
 
+const lazyPage = (el) => (
+  <PageTransition>
+    <Suspense fallback={<AdminFallback />}>{el}</Suspense>
+  </PageTransition>
+);
+
+// Keeps the language in step with the address as the visitor navigates
+// (back/forward included). The dashboard is left to its own toggle.
+const LangFromUrl = () => {
+  const { pathname } = useLocation();
+  const { setLang } = useLang();
+  useEffect(() => {
+    if (!isAdminPath(pathname)) setLang(langOfPath(pathname));
+  }, [pathname, setLang]);
+  return null;
+};
+
 // Dedicated Routes for the public marketing site so page transitions never
 // touch admin routing (which relies on AdminLayout staying mounted across
 // nested navigation). Ranked below the more specific /admin/* routes below.
@@ -81,49 +99,17 @@ const PublicSite = () => {
     <>
       <>
         <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<PageTransition><Home /></PageTransition>} />
-          <Route path="/projects/:id" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <ProjectDetails />
-              </Suspense>
-            </PageTransition>
-          } />
-          <Route path="/privacy" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <Privacy />
-              </Suspense>
-            </PageTransition>
-          } />
-          <Route path="/projects" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <Projects />
-              </Suspense>
-            </PageTransition>
-          } />
-          <Route path="/services/:slug" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <ServiceDetails />
-              </Suspense>
-            </PageTransition>
-          } />
-          <Route path="/blog/:slug" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <ArticleDetails />
-              </Suspense>
-            </PageTransition>
-          } />
-          <Route path="*" element={
-            <PageTransition>
-              <Suspense fallback={<AdminFallback />}>
-                <NotFound />
-              </Suspense>
-            </PageTransition>
-          } />
+          {/* Every public page twice: Arabic at the root, English under /en
+              (utils/locale). The language follows the address. */}
+          {['', '/en'].map((pre) => [
+            <Route key={`${pre}home`} path={pre || '/'} element={<PageTransition><Home /></PageTransition>} />,
+            <Route key={`${pre}project`} path={`${pre}/projects/:id`} element={lazyPage(<ProjectDetails />)} />,
+            <Route key={`${pre}privacy`} path={`${pre}/privacy`} element={lazyPage(<Privacy />)} />,
+            <Route key={`${pre}projects`} path={`${pre}/projects`} element={lazyPage(<Projects />)} />,
+            <Route key={`${pre}service`} path={`${pre}/services/:slug`} element={lazyPage(<ServiceDetails />)} />,
+          ])}
+          <Route path="/blog/:slug" element={lazyPage(<ArticleDetails />)} />
+          <Route path="*" element={lazyPage(<NotFound />)} />
         </Routes>
       </>
       <Suspense fallback={null}><ContactFab /></Suspense>
@@ -138,6 +124,7 @@ function App() {
     <BrowserRouter>
       <SmoothScrollProvider>
         <ScrollToTop />
+        <LangFromUrl />
           <div className={`min-h-screen bg-white dark:bg-[#050810] text-gray-900 dark:text-slate-100 ${lang === 'ar' ? 'font-arabic' : 'font-english'} text-start selection:bg-blue-500/30 overflow-x-clip`}>
             <Routes>
 

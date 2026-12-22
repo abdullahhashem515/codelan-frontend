@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+// Links in the current language (/en/… on the English site).
+import Link from './LocalLink';
 import { Play } from 'lucide-react';
 import TiltCard from './TiltCard';
 import { fadeUp } from '../utils/motion';
