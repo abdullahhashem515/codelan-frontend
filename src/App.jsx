@@ -10,9 +10,18 @@ import SmoothScrollProvider from './components/SmoothScrollProvider';
 import BrandedLoader from './components/BrandedLoader';
 import ContactFab from './components/ContactFab';
 
-// Public pages — eager (first thing users see)
+// Public pages — the home page eager (first thing users see). The project page
+// was eager too, so every home visit downloaded and parsed it (with its gallery
+// and video player) before the first paint; it now loads when opened, and is
+// fetched ahead at idle so opening a work stays instant (see below).
 import Home from './pages/Home';
-import ProjectDetails from './pages/ProjectDetails';
+const loadProjectDetails = () => import('./pages/ProjectDetails');
+const ProjectDetails = lazyWithRetry(loadProjectDetails);
+if (typeof window !== 'undefined') {
+  const ahead = () => { loadProjectDetails().catch(() => {}); };
+  if (window.requestIdleCallback) window.requestIdleCallback(ahead, { timeout: 8000 });
+  else window.setTimeout(ahead, 5000);
+}
 // Lazy: the article body renderer is only needed once a visitor opens a post.
 const ArticleDetails = lazyWithRetry(() => import('./pages/ArticleDetails'));
 const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
@@ -61,7 +70,13 @@ const PublicSite = () => {
       <AnimatePresence mode="wait">
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<PageTransition><Home /></PageTransition>} />
-          <Route path="/projects/:id" element={<PageTransition><ProjectDetails /></PageTransition>} />
+          <Route path="/projects/:id" element={
+            <PageTransition>
+              <Suspense fallback={<AdminFallback />}>
+                <ProjectDetails />
+              </Suspense>
+            </PageTransition>
+          } />
           <Route path="/privacy" element={
             <PageTransition>
               <Suspense fallback={<AdminFallback />}>

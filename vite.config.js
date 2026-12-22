@@ -41,7 +41,11 @@ const CHUNK_GROUPS = {
   groups: [
     { name: 'vendor-react',  priority: 40, test: nm('react|react-dom|react-router|react-router-dom|scheduler') },
     { name: 'vendor-motion', priority: 40, test: nm('framer-motion|motion-dom|motion-utils') },
-    { name: 'vendor-icons',  priority: 30, test: nm('lucide-react|react-icons') },
+    // Only the icon libraries' shared core is grouped. Grouping every icon
+    // pulled all of them — the admin panel's included — into one chunk the
+    // home page loaded up front; each icon now ships with the code that draws
+    // it. (Dropping the group entirely broke chunk order at runtime.)
+    { name: 'vendor-icons',  priority: 30, test: (id) => /\/node_modules\/(lucide-react\/dist\/esm\/(Icon|context|createLucideIcon|defaultAttributes|shared\/)|react-icons\/lib\/)/.test(norm(id)) },
     { name: 'app-core',      priority: 10, test: (id) => APP_CORE.test(norm(id)) },
   ],
 }

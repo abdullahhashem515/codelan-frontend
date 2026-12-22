@@ -94,10 +94,15 @@ ErrorDocument 404 /index.html
   Header always set Cross-Origin-Opener-Policy "same-origin"
   Header always unset X-Powered-By
 
-  # index.html must always be revalidated, so a deploy (and any security fix
-  # in it) reaches visitors immediately instead of after a cache expires.
-  <FilesMatch "^index\\.html$">
-    Header set Cache-Control "no-cache, must-revalidate"
+  # Pages (index.html and the pre-rendered *.html): browsers revalidate every
+  # time (max-age=0), so a deploy reaches visitors at once. s-maxage is for
+  # Cloudflare only — it lets the edge keep a copy for an hour, so a visitor is
+  # answered from the nearest Cloudflare city instead of the origin (measured
+  # TTFB 0.8–1.4s). It has no effect until a Cache Rule makes HTML eligible for
+  # caching, and that rule must come with a cache purge on every deploy: an
+  # edge copy of the old HTML points at asset files the deploy removed.
+  <FilesMatch "\\.html$">
+    Header set Cache-Control "public, max-age=0, must-revalidate, s-maxage=3600"
   </FilesMatch>
 </IfModule>
 
