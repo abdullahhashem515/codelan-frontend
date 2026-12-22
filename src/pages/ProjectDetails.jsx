@@ -4,6 +4,7 @@ import { useParams, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Maximize2 } from 'lucide-react';
 import Navbar from '../components/Navbar';
+import BrandedLoader from '../components/BrandedLoader';
 import NoIndex from '../components/NoIndex';
 import ProjectGallery from '../components/ProjectGallery';
 import VideoEmbed from '../components/VideoEmbed';
@@ -115,9 +116,7 @@ const ProjectDetails = () => {
   if (loading) return (
     <>
       <Navbar />
-      <div className="min-h-screen flex items-center justify-center text-gray-500 dark:text-slate-400">
-        <span className="text-sm">{lbl.loading}</span>
-      </div>
+      <BrandedLoader />
     </>
   );
 

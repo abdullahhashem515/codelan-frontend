@@ -35,7 +35,11 @@ const toneUnderHeader = () => {
   for (const el of stack) {
     if (el.closest('header')) continue;          // the header itself
     const marked = el.closest('[data-header]');
-    if (marked) return marked.getAttribute('data-header');
+    if (marked) {
+      // 'auto': a section that follows the theme (the hero) — dark only at night.
+      const v = marked.getAttribute('data-header');
+      return v === 'auto' ? (document.documentElement.classList.contains('dark') ? 'dark' : 'light') : v;
+    }
   }
   return 'light';
 };
@@ -43,7 +47,7 @@ const toneUnderHeader = () => {
 export const useScrollNav = (ids) => {
   const [activeId, setActiveId] = useState(null);
   const [scrolled, setScrolled] = useState(false);
-  const [tone, setTone] = useState('dark'); // the page opens on the dark hero
+  const [tone, setTone] = useState(() => (typeof document !== 'undefined' && !document.documentElement.classList.contains('dark') ? 'light' : 'dark'));
 
   // ids is an array literal at the call site, so a new reference every render.
   // Joining it gives the effect a value that only changes when the ids do.
@@ -92,9 +96,13 @@ export const useScrollNav = (ids) => {
     measure();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    // Switching theme changes the tone of the hero without any scrolling.
+    const themeWatch = new MutationObserver(onScroll);
+    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
     return () => {
       if (frame) cancelAnimationFrame(frame);
+      themeWatch.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };

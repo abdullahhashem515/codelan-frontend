@@ -249,7 +249,6 @@ export const buildSeo = async (outDir) => {
     '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
     serviceModels.length ? `<h2>خدماتنا</h2>${groupByTrack(serviceModels).map(g => `${g.track ? `<h3>${esc(g.track.ar)}</h3><p>${esc(g.track.pitchAr)}</p>` : ''}<ul>${g.items.map(s => `<li>${s.content ? `<a href="/services/${s.content.slug}">${esc(s.title)}</a> — ${esc(s.content.outcomeAr)}` : `${esc(s.title)} — ${esc(s.desc)}`}</li>`).join('')}</ul>`).join('')}` : '',
     liveProjects.length ? `<h2><a href="/projects">أعمالنا</a></h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
-    livePosts.length ? `<h2>المدونة</h2><ul>${livePosts.map(p => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',
     settings ? `<h2>تواصل معنا</h2><p>${[settings.email, settings.phone, settings.address].filter(Boolean).map(esc).join(' · ')}</p>` : '',
     '<p><a href="/privacy">سياسة الخصوصية</a></p>',
   ].join('');
@@ -299,7 +298,7 @@ export const buildSeo = async (outDir) => {
           author: { '@id': `${SITE}/#organization` },
           publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND, logo: { '@type': 'ImageObject', url: `${SITE}/logo.png` } },
         },
-        breadcrumb([[BRAND, `${SITE}/`], ['المدونة', `${SITE}/#blog`], [clip(p.title, 70), url]]),
+        breadcrumb([[BRAND, `${SITE}/`], [clip(p.title, 70), url]]),
       ],
     }), articleInner));
     urls.push({ loc: url, lastmod: day(p.updated_at || p.created_at), priority: '0.7', changefreq: 'monthly' });

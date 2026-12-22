@@ -7,23 +7,20 @@ import { useLang } from '../context/LangContext';
 
 // Below-fold sections — lazy loaded to reduce initial JS parse time
 // Fetched ahead at idle — it mounts only on the first scroll (see below).
-const loadServices  = () => import('../sections/Services');
+// Each one that animates loads with framer-motion and its MotionConfig, so
+// every animation in it honours the visitor's reduced-motion setting
+// (utils/withMotion). The methodology has no animation and loads alone.
+import { withMotion } from '../utils/withMotion';
+const loadServices  = withMotion(() => import('../sections/Services'));
 const Services      = lazyWithRetry(loadServices);
-const Portfolio     = lazyWithRetry(() => import('../sections/Portfolio'));
+const Portfolio     = lazyWithRetry(withMotion(() => import('../sections/Portfolio')));
 const Methodology   = lazyWithRetry(() => import('../sections/Methodology'));
-const Testimonials  = lazyWithRetry(() => import('../sections/Testimonials'));
-const Blog          = lazyWithRetry(() => import('../sections/Blog'));
-const Contact       = lazyWithRetry(() => import('../sections/Contact'));
-const FieldGallery  = lazyWithRetry(() => import('../sections/FieldGallery'));
+const Testimonials  = lazyWithRetry(withMotion(() => import('../sections/Testimonials')));
+const Contact       = lazyWithRetry(withMotion(() => import('../sections/Contact')));
+const FieldGallery  = lazyWithRetry(withMotion(() => import('../sections/FieldGallery')));
 const Footer        = lazyWithRetry(withMotion(() => import('../components/Footer')));
-// The section wrapper animates with framer-motion, so it loads with the
-// sections (below the fold) rather than with the first screen. It carries the
-// MotionConfig that every section inside it animates under (utils/withMotion).
-const loadSectionTransition = withMotion(() => import('../components/SectionTransition'));
-const SectionTransition = lazyWithRetry(loadSectionTransition);
 
 import DeferredSection from '../components/DeferredSection';
-import { withMotion } from '../utils/withMotion';
 import { FIELD_IMAGES } from '../utils/fieldImages';
 import { BOOT } from '../utils/boot';
 
@@ -35,19 +32,18 @@ import { BOOT } from '../utils/boot';
 const SectionFallback = ({ minHeight = 0 }) => <div style={{ minHeight }} aria-hidden="true" />;
 
 const SECTIONS = [
-  { id: 'services',     minHeight: 900,  Component: Services,     transition: 'none',   untilScroll: true },
-  { id: 'portfolio',    minHeight: 1000, Component: Portfolio,    transition: 'window' },
-  { id: 'methodology',  minHeight: 2400, Component: Methodology,  transition: 'none'   },
+  { id: 'services',     minHeight: 900,  Component: Services,     untilScroll: true },
+  { id: 'portfolio',    minHeight: 1000, Component: Portfolio    },
+  { id: 'methodology',  minHeight: 520,  Component: Methodology  },
   // Only on the page once photos exist in src/assets/field/ — an empty
   // placeholder would otherwise reserve 900px of nothing.
-  ...(FIELD_IMAGES.length ? [{ id: 'field', minHeight: 900, Component: FieldGallery, transition: 'window' }] : []),
+  ...(FIELD_IMAGES.length ? [{ id: 'field', minHeight: 900, Component: FieldGallery }] : []),
   // Left out when the build found no published testimonials: the section
   // rendered nothing, but its placeholder still reserved 700px of empty page
   // until it mounted and collapsed — a blank band, then a jump. A testimonial
   // added later appears from the next build on.
-  ...(BOOT.testimonialCount === 0 ? [] : [{ id: 'testimonials', minHeight: 700, Component: Testimonials, transition: 'iris' }]),
-  { id: 'blog',         minHeight: 900,  Component: Blog,         transition: 'iris'   },
-  { id: 'contact',      minHeight: 900,  Component: Contact,      transition: 'side'   },
+  ...(BOOT.testimonialCount === 0 ? [] : [{ id: 'testimonials', minHeight: 700, Component: Testimonials }]),
+  { id: 'contact',      minHeight: 900,  Component: Contact      },
 ];
 
 const setMeta = (name, content) => {
@@ -72,7 +68,6 @@ const Home = () => {
   useEffect(() => {
     const fetchAhead = () => {
       loadServices().catch(() => {});
-      loadSectionTransition().catch(() => {});
     };
     if (window.requestIdleCallback) {
       const h = window.requestIdleCallback(fetchAhead, { timeout: 4000 });
@@ -107,24 +102,16 @@ const Home = () => {
       <Navbar />
       <main>
         <Hero />
-        {SECTIONS.map(({ id, minHeight, Component, transition, untilScroll }, idx) => (
+        {/* Sections follow one another as an ordinary page: no clip reveals,
+            no lag, no sliding over each other. */}
+        {SECTIONS.map(({ id, minHeight, Component, untilScroll }) => (
           <DeferredSection key={id} id={id} minHeight={minHeight} untilScroll={untilScroll}>
-            {/* depth ascends so each section passes under the next one, and
-                each gets its own entrance — see SectionTransition. */}
-            <Suspense fallback={<SectionFallback minHeight={minHeight} />}>
-              <SectionTransition depth={idx + 1} variant={transition} dir={ar ? 'rtl' : 'ltr'}>
-                <Suspense fallback={<SectionFallback minHeight={minHeight} />}><Component /></Suspense>
-              </SectionTransition>
-            </Suspense>
+            <Suspense fallback={<SectionFallback minHeight={minHeight} />}><Component /></Suspense>
           </DeferredSection>
         ))}
       </main>
-      {/* The footer closes the stack, so it sits above every section and does
-          not lag — nothing follows it to cover the gap that would leave. */}
       <DeferredSection id="site-footer" minHeight={420}>
-        <div className="relative" style={{ zIndex: 10 + SECTIONS.length + 1 }}>
-          <Suspense fallback={<SectionFallback minHeight={420} />}><Footer /></Suspense>
-        </div>
+        <Suspense fallback={<SectionFallback minHeight={420} />}><Footer /></Suspense>
       </DeferredSection>
     </>
   );

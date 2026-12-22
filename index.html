@@ -24,8 +24,25 @@
 
     <!-- Fonts are self-hosted (public/fonts) and declared via @font-face in index.css — no external font requests. -->
     <link rel="preload" as="font" type="font/woff2" href="/fonts/alexandria-arabic.woff2" crossorigin />
+    <!-- The first-load screen (#boot-loader below): the logo over a thin line
+         that runs while the code downloads. Plain CSS, so it shows from the
+         first byte; main.jsx fades it out once the app has painted, and it
+         gives up on its own after 12s if the app never starts. -->
+    <style>
+      #boot-loader{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:#fff;transition:opacity .3s ease;animation:bl-giveup 0s 12s forwards}
+      #boot-loader.out{opacity:0;pointer-events:none}
+      #boot-loader .bl-bar{position:relative;width:112px;height:2px;border-radius:2px;background:#e5e7eb;overflow:hidden}
+      #boot-loader .bl-bar span{position:absolute;left:0;top:0;bottom:0;width:40%;border-radius:2px;background:#0158B0;animation:bl-slide 1.1s cubic-bezier(.65,0,.35,1) infinite}
+      html.dark #boot-loader{background:#050810}
+      html.dark #boot-loader .bl-bar{background:rgba(255,255,255,.1)}
+      html.dark #boot-loader .bl-bar span{background:#1a7fff}
+      @keyframes bl-slide{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+      @keyframes bl-giveup{to{opacity:0;visibility:hidden}}
+      @media (prefers-reduced-motion:reduce){#boot-loader .bl-bar span{animation:none;width:100%;opacity:.5}}
+    </style>
   </head>
   <body>
+    <div id="boot-loader" aria-hidden="true"><img src="/logo-96.png" width="56" height="56" alt="" /><span class="bl-bar"><span></span></span></div>
     <div id="root"></div>
     <!-- Business identity line, required verbatim for Meta business
          verification. Plain HTML outside #root on purpose: it is in every page

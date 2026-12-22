@@ -7,7 +7,7 @@ import { useSettings } from '../context/SettingsContext';
 import { getSocialIcon } from '../utils/socialIcons';
 import { waLink, pageText } from '../utils/contactDraft';
 
-const tap = { whileHover: { scale: 1.1 }, whileTap: { scale: 0.9 } };
+const tap = {};
 
 // زر تواصل عائم ثابت في الموقع — يفتح "دروب-أب" بكل أيقونات التواصل النشطة
 // (واتساب، انستقرام، ...) بدل تكديسها في الصفحة.
@@ -89,10 +89,10 @@ const ContactFab = () => {
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              initial={{ opacity: 0, y: 16, scale: 0.5 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 16, scale: 0.5 }}
-              transition={{ delay: i * 0.05, type: 'spring', stiffness: 340, damping: 22 }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ delay: i * 0.03, duration: 0.18, ease: 'easeOut' }}
               aria-label={link.platform === 'whatsapp' ? (ar ? 'واتساب' : 'WhatsApp') : link.platform}
               className="w-12 h-12 flex items-center justify-center rounded-full bg-white dark:bg-[#111827] text-gray-700 dark:text-slate-200 shadow-[0_6px_18px_rgba(0,0,0,0.15)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.5)] border border-gray-200 dark:border-white/10"
             >
@@ -103,9 +103,6 @@ const ContactFab = () => {
       </AnimatePresence>
 
       <div className="relative">
-        {!open && (
-          <span className="absolute inset-0 rounded-full bg-blue-500/40 animate-ping" />
-        )}
         <motion.button
           {...tap}
           onClick={() => setOpen(o => !o)}

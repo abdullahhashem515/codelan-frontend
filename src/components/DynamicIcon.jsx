@@ -12,8 +12,6 @@ const DynamicIcon = ({ emoji, size = 22, className = '' }) => {
   const Icon = getIconForEmoji(emoji);
   return (
     <motion.span
-      whileHover={{ scale: 1.12, rotate: 4 }}
-      transition={{ type: 'spring', stiffness: 400, damping: 15 }}
       className={`inline-flex items-center justify-center ${className}`}
     >
       {/* eslint-disable-next-line react-hooks/static-components -- stable map lookup, see above */}

@@ -1,19 +1,15 @@
-import { useRef } from 'react';
-import { useInView, useReducedMotion } from 'framer-motion';
 
 // The frame every drawing sits in: same dark canvas, same faint grid, same blue
 // glow from the top. `children` may be a function of `on` — true while the
 // stage is on screen and motion is allowed — so drawings animate only when
 // someone can see them.
 const ArtStage = ({ children, className = '', style }) => {
-  const ref = useRef(null);
-  const inView = useInView(ref, { margin: '-40px' });
-  const reduce = useReducedMotion();
-  const on = inView && !reduce;
+  // Always still: the drawings explain the service; looping them made the
+  // page busy and kept the main thread working for no information.
+  const on = false;
 
   return (
     <div
-      ref={ref}
       className={`relative aspect-[40/22] overflow-hidden bg-[#0b1220] ${className}`}
       style={{
         backgroundImage:

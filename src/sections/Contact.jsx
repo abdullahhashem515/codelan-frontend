@@ -7,6 +7,7 @@ import { useSettings } from '../context/SettingsContext';
 import { apiSendContact } from '../services/api';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
 import { useLenis } from '../components/SmoothScrollProvider';
+import { BOOT } from '../utils/boot';
 import {
   CONTACT_DRAFT_EVENT, takeContactDraft, peekContactDraft, TOPICS, topicLabel, topicText,
   digits, formatPhone, telHref, waLink,
@@ -75,6 +76,7 @@ const T = {
     waTitle: 'راسلنا على واتساب', waSub: 'الرسالة الأولى مكتوبة، عدّلها كما تريد ثم أرسل',
     email: 'البريد الإلكتروني', phone: 'الهاتف', location: 'الموقع',
     copy: 'نسخ البريد', copied: 'تم النسخ',
+    proof: (n, k) => `${n} عملًا منشورًا في ${k} مجالات`, proofLink: 'شاهدها',
     reply: (h) => `نرد على كل طلب خلال ${h} ساعة`,
     formTitle: 'أخبرنا عن مشروعك', formSub: 'أربعة أسئلة فقط، ونعود إليك بعدها.',
     topicQ: 'ما نوع مشروعك؟',
@@ -111,6 +113,7 @@ const T = {
     waTitle: 'Message us on WhatsApp', waSub: 'The first line is written — edit it as you like, then send',
     email: 'Email', phone: 'Phone', location: 'Location',
     copy: 'Copy email', copied: 'Copied',
+    proof: (n, k) => `${n} published works across ${k} fields`, proofLink: 'See them',
     reply: (h) => `We reply to every request within ${h} hours`,
     formTitle: 'Tell us about your project', formSub: 'Four questions, and we get back to you.',
     topicQ: 'What is your project about?',
@@ -403,26 +406,33 @@ const Contact = () => {
           <span className="font-mono text-xs uppercase ltr:tracking-[0.2em] text-blue-600 dark:text-blue-400">{t.eyebrow}</span>
           <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight ltr:leading-tight rtl:leading-[1.4]">{t.title}</h2>
           <p className="mt-4 text-gray-600 dark:text-slate-300 leading-relaxed">{t.sub}</p>
+          {/* Proof at the moment of decision, counted from the published works
+              at build time — never a typed-in figure. */}
+          {BOOT.projectCount > 0 && BOOT.workKindCount > 0 && (
+            <p className="mt-4 text-sm text-gray-500 dark:text-slate-400">
+              {t.proof(BOOT.projectCount, BOOT.workKindCount)}{' · '}
+              <Link to="/projects" className="font-medium text-[#0158B0] dark:text-[#1a7fff] hover:underline underline-offset-4">{t.proofLink}</Link>
+            </p>
+          )}
 
           {waCard && (
             <a
               href={waCard}
               target="_blank"
               rel="noopener noreferrer"
-              className="group relative mt-8 flex items-center gap-4 p-5 rounded-2xl bg-[#0b1220] text-white overflow-hidden ring-1 ring-white/10 hover:ring-green-500/50 transition-[box-shadow] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+              className="group relative mt-8 flex items-center gap-4 p-5 rounded-xl bg-white dark:bg-[#0d1428] text-gray-900 dark:text-white border border-gray-200 dark:border-white/10 hover:border-gray-400 dark:hover:border-white/25 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a7fff]"
             >
-              <span aria-hidden="true" className="absolute -top-10 -end-10 w-40 h-40 rounded-full bg-green-500/20 blur-2xl group-hover:bg-green-500/30 transition-colors" />
-              <span className="relative shrink-0 w-12 h-12 rounded-xl bg-green-500 flex items-center justify-center shadow-[0_8px_24px_rgba(34,197,94,0.35)]">
+              <span className="relative shrink-0 w-12 h-12 rounded-lg bg-[#25D366] text-white flex items-center justify-center">
                 <WaIcon size={24} aria-hidden="true" />
               </span>
               <span className="relative flex-1 min-w-0">
                 <span className="block font-bold">{t.waTitle}</span>
-                <span className="block text-sm text-slate-400">{t.waSub}</span>
+                <span className="block text-sm text-gray-500 dark:text-slate-400">{t.waSub}</span>
                 {!samePhone && (
                   <span dir="ltr" className="block mt-1 text-sm text-green-400 font-mono text-start">{formatPhone(settings.whatsapp)}</span>
                 )}
               </span>
-              <Arrow size={20} aria-hidden="true" className="relative shrink-0 text-slate-400 group-hover:text-white transition-[transform,color] duration-300 ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
+              <Arrow size={20} aria-hidden="true" className="relative shrink-0 text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white transition-[transform,color] duration-300 ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1" />
             </a>
           )}
 

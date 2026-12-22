@@ -16,12 +16,12 @@ const Footer = lazyWithRetry(() => import('../components/Footer'));
 
 const LABELS = {
   ar: {
-    back: 'كل المقالات', loading: 'جاري التحميل...',
+    back: 'العودة للرئيسية', loading: 'جاري التحميل...',
     notFound: 'لم نعثر على هذا المقال', notFoundSub: 'ربما حُذف أو تغيّر رابطه.',
     views: 'مشاهدة', minutes: 'دقائق قراءة', empty: 'هذا المقال بلا محتوى منشور بعد.',
   },
   en: {
-    back: 'All articles', loading: 'Loading...',
+    back: 'Back to home', loading: 'Loading...',
     notFound: 'We could not find this article', notFoundSub: 'It may have been removed, or its link changed.',
     views: 'views', minutes: 'min read', empty: 'This article has no published body yet.',
   },
@@ -202,7 +202,7 @@ const ArticleDetails = () => {
         <main className="min-h-screen pt-32 px-6 max-w-3xl mx-auto text-center">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-3">{lbl.notFound}</h1>
           <p className="text-gray-600 dark:text-slate-400 mb-8">{lbl.notFoundSub}</p>
-          <Link to="/#blog" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors">
             <BackArrow size={16} />
             {lbl.back}
           </Link>
@@ -236,7 +236,7 @@ const ArticleDetails = () => {
             transition={{ duration: 0.5, ease: EASE_EXPO }}
             className="relative max-w-3xl mx-auto"
           >
-            <Link to="/#blog" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors mb-6">
+            <Link to="/" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors mb-6">
               <BackArrow size={16} />
               {lbl.back}
             </Link>
@@ -271,7 +271,7 @@ const ArticleDetails = () => {
             : <p className="text-gray-500 dark:text-slate-500 italic">{lbl.empty}</p>}
 
           <div className="mt-16 pt-8 border-t border-gray-200 dark:border-white/10">
-            <Link to="/#blog" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors">
+            <Link to="/" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors">
               <BackArrow size={16} />
               {lbl.back}
             </Link>

@@ -170,7 +170,7 @@ const HeroNetwork = () => {
   });
 
   return (
-    <div ref={ref} aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden" style={{ contain: 'strict' }}>
+    <div ref={ref} aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden opacity-45 dark:opacity-100" style={{ contain: 'strict' }}>
       <style>{CSS}</style>
       {fit && (
         <div
@@ -232,7 +232,8 @@ const HeroNetwork = () => {
           the same as masking it — the background is a flat colour — but a mask
           is recomputed over the whole screen on every animated frame, and this
           is painted once. */}
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 44% 40% at 50% 47%, #050810 35%, rgba(5,8,16,0) 100%)' }} />
+      <div className="absolute inset-0 dark:hidden" style={{ background: 'radial-gradient(ellipse 44% 40% at 50% 47%, #ffffff 35%, rgba(255,255,255,0) 100%)' }} />
+      <div className="absolute inset-0 hidden dark:block" style={{ background: 'radial-gradient(ellipse 44% 40% at 50% 47%, #050810 35%, rgba(5,8,16,0) 100%)' }} />
     </div>
   );
 };

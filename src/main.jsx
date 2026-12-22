@@ -39,3 +39,11 @@ if (!framed) createRoot(document.getElementById('root')).render(
     </AuthProvider>
   </StrictMode>,
 );
+
+// The first-load screen (index.html) fades once the app's first frame is on
+// screen — two frames later, so the hero is painted underneath, not mounting.
+const boot = document.getElementById('boot-loader');
+if (boot && !framed) requestAnimationFrame(() => requestAnimationFrame(() => {
+  boot.classList.add('out');
+  window.setTimeout(() => boot.remove(), 350);
+}));

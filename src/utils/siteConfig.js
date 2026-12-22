@@ -6,6 +6,6 @@ export const SITE_NAME = { ar: 'كودلانكو', en: 'Codelanco' };
 export const NAV_LINKS = [
   { id: '#services',     ar: 'الخدمات',    en: 'Services'     },
   { id: '#portfolio',    ar: 'أعمالنا',    en: 'Our Work'     },
-  { id: '#blog',         ar: 'المدونة',    en: 'Blog'         },
+  { id: '#methodology',  ar: 'كيف نعمل',   en: 'Process'      },
   { id: '#contact',      ar: 'تواصل معنا', en: 'Contact'      },
 ];

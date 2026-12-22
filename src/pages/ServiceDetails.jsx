@@ -3,6 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import Navbar from '../components/Navbar';
+import BrandedLoader from '../components/BrandedLoader';
 import NoIndex from '../components/NoIndex';
 import { useLang } from '../context/LangContext';
 import { useSettings } from '../context/SettingsContext';
@@ -109,9 +110,7 @@ const ServiceDetails = () => {
   if (!service) return (
     <>
       <Navbar />
-      <div className="min-h-screen flex items-center justify-center text-gray-500 dark:text-slate-400">
-        <span className="text-sm">{lbl.loading}</span>
-      </div>
+      <BrandedLoader />
     </>
   );
 

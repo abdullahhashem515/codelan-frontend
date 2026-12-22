@@ -119,6 +119,10 @@ body.is-admin #legal-line { display: none; }
 @keyframes rise-in {
   from { transform: translateY(24px); opacity: 0; }
 }
+@keyframes loader-slide {
+  from { transform: translateX(-100%); }
+  to   { transform: translateX(250%); }
+}
 @keyframes page-in {
   from { transform: translateY(12px); opacity: 0; }
 }
