@@ -36,7 +36,8 @@ import path from 'node:path';
 import { deriveExcerpt, parseArticle } from '../src/utils/articleText.js';
 import { fromApiProject } from '../src/utils/project.js';
 import { safeImg } from '../src/utils/safeUrl.js';
-import { kindOf } from '../src/utils/workKinds.js';
+import { kindOf, WORK_KINDS, WORK_TABS } from '../src/utils/workKinds.js';
+import { parseVideo, ytThumbFile } from '../src/utils/video.js';
 import { FEATURED_IDS, featuredFields } from '../src/utils/featuredIds.js';
 import { TRACKS, SHARED_FAQ } from '../src/content/services.js';
 import { fromApiService, isActiveService, groupByTrack, worksFor } from '../src/utils/serviceModel.js';
@@ -155,6 +156,32 @@ const withBoot = (html, data) => {
   return html.replace('</head>', `    <script type="application/json" id="cl-boot">${json}</script>\n  </head>`);
 };
 
+// Copies of the YouTube thumbnails the site shows (src/utils/video.js): each
+// video's own, and any cover that is a YouTube thumbnail. Returns the files it
+// saved; one that fails is simply left on YouTube.
+const copyThumbs = async (projects, outDir) => {
+  const urls = new Set();
+  for (const p of projects) {
+    const v = parseVideo(p.video_url);
+    if (v?.provider === 'youtube') urls.add(`https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`);
+    if (ytThumbFile(p.image_url)) urls.add(p.image_url);
+  }
+  const dir = path.join(outDir, 'thumbs');
+  const saved = [];
+  await Promise.all([...urls].map(async (url) => {
+    try {
+      const r = await fetch(url);
+      const buf = Buffer.from(await r.arrayBuffer());
+      // YouTube answers a missing size with a small grey placeholder.
+      if (!r.ok || buf.length < 2048) return;
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, ytThumbFile(url)), buf);
+      saved.push(ytThumbFile(url));
+    } catch { /* stays on YouTube */ }
+  }));
+  return saved.sort();
+};
+
 const getJson = async (p) => {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 15000);
@@ -202,7 +229,9 @@ export const buildSeo = async (outDir) => {
     // The first screen's works, in the owner's order (src/utils/featuredWork.js).
     const featured = FEATURED_IDS.map(id => active.find(p => p.id === id)).filter(Boolean).map(featuredFields);
     const testimonialCount = Array.isArray(testimonials) ? testimonials.length : undefined;
-    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4), projectCount, workKindCount, featured, testimonialCount });
+    const thumbs = await copyThumbs(active, outDir);
+    report.thumbs = thumbs.length;
+    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4), projectCount, workKindCount, featured, testimonialCount, thumbs });
     fs.writeFileSync(indexPath, shell);
     report.boot = `settings ${settings ? 'yes' : 'no'}, ${achievements.slice(0, 4).length} figures`;
   }
@@ -216,7 +245,7 @@ export const buildSeo = async (outDir) => {
     `<h1>${esc(settings?.company_name || BRAND)} — مواقع وأنظمة وشبكات تشغّل نشاطك</h1>`,
     '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
     serviceModels.length ? `<h2>خدماتنا</h2>${groupByTrack(serviceModels).map(g => `${g.track ? `<h3>${esc(g.track.ar)}</h3><p>${esc(g.track.pitchAr)}</p>` : ''}<ul>${g.items.map(s => `<li>${s.content ? `<a href="/services/${s.content.slug}">${esc(s.title)}</a> — ${esc(s.content.outcomeAr)}` : `${esc(s.title)} — ${esc(s.desc)}`}</li>`).join('')}</ul>`).join('')}` : '',
-    liveProjects.length ? `<h2>أعمالنا</h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
+    liveProjects.length ? `<h2><a href="/projects">أعمالنا</a></h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
     livePosts.length ? `<h2>المدونة</h2><ul>${livePosts.map(p => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',
     settings ? `<h2>تواصل معنا</h2><p>${[settings.email, settings.phone, settings.address].filter(Boolean).map(esc).join(' · ')}</p>` : '',
     '<p><a href="/privacy">سياسة الخصوصية</a></p>',
@@ -295,7 +324,7 @@ export const buildSeo = async (outDir) => {
       description: clip(pr.desc || pr.body || `${pr.title} — من أعمال ${BRAND}.`, 200),
       url,
       image: absolute(pr.image),
-      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', `${SITE}/#portfolio`], [clip(pr.title, 70), url]])],
+      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', `${SITE}/projects`], [clip(pr.title, 70), url]])],
     }), projectInner));
     urls.push({ loc: url, lastmod: day(raw.updated_at || raw.created_at), priority: '0.8', changefreq: 'monthly' });
     report.projects++;
@@ -348,6 +377,24 @@ export const buildSeo = async (outDir) => {
     }), inner));
     urls.push({ loc: url, priority: '0.8', changefreq: 'monthly' });
     report.services++;
+  }
+
+  // All works — /projects, every published work by kind, each linking to its
+  // page. The home page now shows six; this is where a crawler finds the rest.
+  {
+    const url = `${SITE}/projects`;
+    const byKind = WORK_TABS.filter(t => t.key !== 'all')
+      .map(t => ({ t, items: liveProjects.filter(p => WORK_KINDS[kindOf(p.project_type ?? p.type)].tab === t.key) }))
+      .filter(g => g.items.length);
+    const inner = `<h1>أعمالنا</h1><p>كل ما سلّمناه لعملائنا: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.</p>${byKind.map(g => `<h2>${esc(g.t.groupAr)}</h2><ul>${g.items.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>`).join('')}${homeLink}`;
+    fs.writeFileSync(path.join(outDir, 'projects.html'), withContent(withSeo(shell, {
+      title: `أعمالنا | ${BRAND}`,
+      description: clip(`${liveProjects.length} عملًا من أعمال ${BRAND}: مواقع وأنظمة، وتطبيقات، وشبكات ومراقبة، وتصميم وموشن.`, 200),
+      url,
+      image: DEFAULT_IMAGE,
+      schema: [breadcrumb([[BRAND, `${SITE}/`], ['أعمالنا', url]])],
+    }), inner));
+    urls.push({ loc: url, priority: '0.9', changefreq: 'weekly' });
   }
 
   // Privacy — it used to be served the home page's title and description. The

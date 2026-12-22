@@ -1,5 +1,5 @@
 import { safeHref, safeImg } from './safeUrl';
-import { parseVideo } from './video';
+import { parseVideo, localThumb } from './video';
 // Shared normalisation for a project row coming back from the API.
 // The listing and the per-project page both read the same backend record, so
 // this lives in one place — otherwise the two drift and a field silently stops
@@ -73,7 +73,7 @@ export const fromApiProject = (p, idx = 0) => {
     playStoreUrl:  cleanUrl(p.play_store_url),
     images:        parseImages(p),
     // A video project without its own cover borrows the video's thumbnail.
-    image:         cover || video?.thumb || '',
+    image:         (cover && localThumb(cover)) || video?.thumb || '',
     video,
     results:       parseResults(p.results),
     category:      p.category     ?? '',
@@ -85,8 +85,17 @@ export const fromApiProject = (p, idx = 0) => {
     body:          p.full_description    ?? '',
     bodyEn:        p.full_description_en ?? p.full_description ?? '',
     stack:         parseStack(p.technologies || p.stack),
+    // Case-study facts, shown only when the admin has filled them in.
+    duration:      typeof p.duration === 'string' ? p.duration.trim() : '',
+    role:          typeof p.team === 'string' ? p.team.trim() : '',
     type:          p.project_type ?? p.type ?? 'web',
     thumbGradient: p.thumb_gradient ?? GRADIENTS[idx % GRADIENTS.length],
     strokeColor:   p.stroke_color  ?? ACCENTS[idx % ACCENTS.length],
   };
 };
+
+// Published works, newest first (newer rows have higher ids; the API lists
+// oldest first).
+export const publishedNewest = (list) => (list ?? [])
+  .filter(p => !p.status || p.status === 'active')
+  .sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));

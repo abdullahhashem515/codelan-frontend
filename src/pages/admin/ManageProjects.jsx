@@ -103,6 +103,8 @@ const toForm = (p) => ({
   thumbGradient:    p.thumb_gradient    ?? 'from-[#0a1628] via-[#162a4a] to-[#1e3a6e]',
   strokeColor:      p.stroke_color      ?? '#3b82f6',
   projectUrl:       p.project_url       ?? '',
+  role:             p.team              ?? '',
+  duration:         p.duration          ?? '',
   videoUrl:         p.video_url         ?? '',
   results:          parseResults(p.results).map(r => ({ label: r.label, labelEn: r.labelEn, value: r.value })),
   status:           p.status            ?? 'active',
@@ -126,6 +128,9 @@ const toApi = (f) => ({
   thumb_gradient:      f.thumbGradient,
   stroke_color:        f.strokeColor,
   project_url:         f.projectUrl,
+  // Shown on the work's page as a short case study; empty is hidden there.
+  team:                f.role.trim() || null,
+  duration:            f.duration.trim() || null,
   // Kind-specific fields are cleared when the project is another kind, so a
   // project switched from motion to design does not keep a stale video.
   video_url:           f.type === 'motion' ? f.videoUrl.trim() || null : null,
@@ -149,6 +154,7 @@ const EMPTY_FORM = {
   thumbGradient: 'from-[#0a1628] via-[#162a4a] to-[#1e3a6e]',
   strokeColor: '#3b82f6',
   projectUrl: '',
+  role: '', duration: '',
   videoUrl: '',
   results: [],
   status: 'active',
@@ -435,6 +441,18 @@ const ManageProjects = () => {
                         <input {...HTTPS} placeholder="https://..." dir="ltr" className={`${inputCls} font-english`} value={formData.projectUrl} onChange={e => setField('projectUrl', e.target.value)} />
                       </div>
                     )}
+                  </div>
+                  {/* Case-study facts for the work's page. Optional: left empty,
+                      the page simply does not show them. */}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="pf-role" className="block text-xs text-gray-500 dark:text-slate-400 mb-1.5">{ar ? 'دورنا (اختياري)' : 'Our role (optional)'}</label>
+                      <input id="pf-role" maxLength={120} className={inputCls} value={formData.role} onChange={e => setField('role', e.target.value)} placeholder={ar ? 'مثال: التصميم والبرمجة والاستضافة' : 'e.g. design, development and hosting'} />
+                    </div>
+                    <div>
+                      <label htmlFor="pf-duration" className="block text-xs text-gray-500 dark:text-slate-400 mb-1.5">{ar ? 'المدة (اختياري)' : 'Duration (optional)'}</label>
+                      <input id="pf-duration" maxLength={60} className={inputCls} value={formData.duration} onChange={e => setField('duration', e.target.value)} placeholder={ar ? 'مثال: 3 أيام' : 'e.g. 3 days'} />
+                    </div>
                   </div>
                   {/* صورة الغلاف الحقيقية — لقطة شاشة للمشروع. إن تُركت فارغة
                       يعرض الموقع الرسم التوضيحي المتدرّج كما كان سابقاً. */}

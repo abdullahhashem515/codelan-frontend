@@ -83,7 +83,7 @@ ErrorDocument 404 /index.html
   RewriteRule ^(.+?)/?$ $1.html [L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
-  RewriteRule ^(projects/[0-9]+|blog/[^/]+|services/(${SERVICE_SLUGS})|privacy|admin(/.*)?)/?$ /index.html [L]
+  RewriteRule ^(projects(/[0-9]+)?|blog/[^/]+|services/(${SERVICE_SLUGS})|privacy|admin(/.*)?)/?$ /index.html [L]
 </IfModule>
 
 # ── Security headers ────────────────────────────────────────────────────────────

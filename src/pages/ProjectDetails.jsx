@@ -12,6 +12,9 @@ import { apiGetProject } from '../services/api';
 import { fromApiProject, valueDir } from '../utils/project';
 import { WORK_KINDS, kindOf, isCreative, projectLinks } from '../utils/workKinds';
 import { EASE_EXPO } from '../utils/motion';
+import { useSettings } from '../context/SettingsContext';
+import { SOCIAL_ICONS } from '../utils/socialIcons';
+import { requestContactDraft, similarProjectText, waLink } from '../utils/contactDraft';
 
 // Lazy: keeps the footer out of this page's first load (ProjectDetails in
 // particular ships in the main bundle).
@@ -21,11 +24,15 @@ const LABELS = {
   ar: {
     back: 'كل الأعمال', loading: 'جاري التحميل...', notFound: 'لم نعثر على هذا العمل',
     notFoundSub: 'ربما حُذف أو تغيّر رابطه.', tech: 'التقنيات المستخدمة',
+    built: 'ما بنيناه', role: 'دورنا', duration: 'المدة',
+    similar: 'أريد مشروعًا مشابهًا', similarSub: 'أخبرنا بما تحتاجه، وسنبدأ من هذا العمل كمثال.', viaForm: 'عبر النموذج', viaWa: 'عبر واتساب',
     expand: 'عرض بملء الشاشة', shot: 'صورة', tools: 'الأدوات المستخدمة', equipment: 'المعدات والتقنيات', results: 'النتائج', feed: 'من الحساب', stills: 'لقطات من العمل',
   },
   en: {
     back: 'All work', loading: 'Loading...', notFound: 'We could not find this work',
     notFoundSub: 'It may have been removed, or its link changed.', tech: 'Built with',
+    built: 'What we built', role: 'Our role', duration: 'Duration',
+    similar: 'I want a similar project', similarSub: 'Tell us what you need, and we will start from this work as the example.', viaForm: 'Use the form', viaWa: 'On WhatsApp',
     expand: 'View full screen', shot: 'Image', tools: 'Tools used', equipment: 'Equipment & technology', results: 'Results', feed: 'From the account', stills: 'Stills',
   },
 };
@@ -40,6 +47,7 @@ const setMeta = (selector, attr, value, create) => {
 const ProjectDetails = () => {
   const { id } = useParams();
   const { lang } = useLang();
+  const settings = useSettings();
   const ar = lang === 'ar';
   const lbl = LABELS[lang];
 
@@ -112,7 +120,7 @@ const ProjectDetails = () => {
       <div className="min-h-screen flex flex-col items-center justify-center px-6 text-center">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">{lbl.notFound}</h1>
         <p className="text-gray-600 dark:text-slate-400 mb-8">{lbl.notFoundSub}</p>
-        <Link to="/#portfolio" className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
+        <Link to="/projects" className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
           {ar ? <ArrowRight size={18} aria-hidden="true" /> : <ArrowLeft size={18} aria-hidden="true" />}
           {lbl.back}
         </Link>
@@ -130,6 +138,8 @@ const ProjectDetails = () => {
   const category = ar ? project.category : (project.categoryEn || project.category);
   const images = project.images;
   const links = projectLinks(project, lang);
+  const waHref = waLink(String(settings.whatsapp ?? '').replace(/\D/g, ''), similarProjectText(title, ar));
+  const WaIcon = SOCIAL_ICONS.whatsapp;
   const openAt = (i) => { setSlide(i); setFullscreen(true); };
   // What a screen reader hears for each image: the work and its position
   // ("Waseet Media — image 2 of 5"), not an unnamed graphic.
@@ -205,7 +215,7 @@ const ProjectDetails = () => {
       <Navbar />
       <main className="min-h-screen pt-28 pb-24 px-6">
         <div className="max-w-5xl mx-auto">
-          <Link to="/#portfolio" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white no-underline mb-8 transition-colors">
+          <Link to="/projects" className="inline-flex items-center gap-2 text-sm text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white no-underline mb-8 transition-colors">
             {ar ? <ArrowRight size={16} aria-hidden="true" /> : <ArrowLeft size={16} aria-hidden="true" />}
             {lbl.back}
           </Link>
@@ -287,12 +297,31 @@ const ProjectDetails = () => {
             </motion.div>
           )}
 
+          {/* Role and duration: only what the admin has filled in. */}
+          {(project.role || project.duration) && (
+            <dl className="flex flex-wrap gap-x-12 gap-y-4 mb-10">
+              {project.role && (
+                <div>
+                  <dt className="text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">{lbl.role}</dt>
+                  <dd dir="auto" className="text-gray-900 dark:text-white font-medium">{project.role}</dd>
+                </div>
+              )}
+              {project.duration && (
+                <div>
+                  <dt className="text-xs font-semibold text-gray-500 dark:text-slate-400 mb-1">{lbl.duration}</dt>
+                  <dd dir="auto" className="text-gray-900 dark:text-white font-medium">{project.duration}</dd>
+                </div>
+              )}
+            </dl>
+          )}
+
           {body && (
-            <div className="prose-none max-w-3xl mb-12">
+            <section className="max-w-3xl mb-12">
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">{lbl.built}</h2>
               {body.split('\n').filter(Boolean).map((para, i) => (
                 <p key={i} className="text-gray-600 dark:text-slate-300 leading-relaxed mb-4">{para}</p>
               ))}
-            </div>
+            </section>
           )}
 
           {project.stack.length > 0 && (
@@ -324,6 +353,33 @@ const ProjectDetails = () => {
               ))}
             </div>
           )}
+
+          {/* Two equal ways to ask for the same: the form, with the message
+              already started, or WhatsApp with the same line. */}
+          <section className="mt-16 rounded-2xl p-8 md:p-10 text-center bg-[#050810] text-white">
+            <h2 className="text-2xl md:text-3xl font-bold mb-3">{lbl.similar}</h2>
+            <p className="text-slate-300 mb-7 max-w-xl mx-auto leading-relaxed">{lbl.similarSub}</p>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link
+                to="/#contact"
+                onClick={() => requestContactDraft(similarProjectText(title, ar))}
+                className="inline-flex items-center justify-center gap-2 min-w-[11rem] bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors"
+              >
+                {lbl.viaForm}
+              </Link>
+              {waHref && (
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 min-w-[11rem] bg-green-600 hover:bg-green-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors"
+                >
+                  <WaIcon size={18} aria-hidden="true" />
+                  {lbl.viaWa}
+                </a>
+              )}
+            </div>
+          </section>
         </div>
       </main>
       <Suspense fallback={null}><Footer /></Suspense>

@@ -10,7 +10,6 @@ import { apiGetServices, apiGetProjects } from '../services/api';
 import { TRACKS, SHARED_FAQ, kindForSlug } from '../content/services';
 import { fromApiService, isActiveService, worksFor, workTabFor, workTabsOf } from '../utils/serviceModel';
 import { fromApiProject } from '../utils/project';
-import { requestPortfolioTab } from '../utils/portfolioTab';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
 
 const Footer = lazyWithRetry(() => import('../components/Footer'));
@@ -191,7 +190,7 @@ const ServiceDetails = () => {
               <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5">
                 <h2 className={`${h2} mb-0`}>{lbl.works}</h2>
                 {tab && (
-                  <Link to="/#portfolio" onClick={() => requestPortfolioTab(tab)} className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-blue-600 dark:text-blue-400 no-underline">
+                  <Link to={`/projects?type=${tab}`} className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-blue-600 dark:text-blue-400 no-underline">
                     {lbl.allWorks}
                     <Forward size={15} aria-hidden="true" />
                   </Link>

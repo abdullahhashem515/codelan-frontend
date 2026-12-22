@@ -4,7 +4,6 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { useLang } from '../context/LangContext';
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { apiGetServices, apiGetProjects } from '../services/api';
-import { requestPortfolioTab } from '../utils/portfolioTab';
 import { fromApiService, isActiveService, groupByTrack, workTabsOf, workTabFor } from '../utils/serviceModel';
 import TiltCard from '../components/TiltCard';
 import { fadeUp, staggerContainer } from '../utils/motion';
@@ -87,13 +86,18 @@ const Services = () => {
       </motion.div>
 
       {/* One reveal for the whole grid: every card starts as soon as the grid
-          enters the screen, instead of each track waiting for its own trigger. */}
+          enters the screen, instead of each track waiting for its own trigger.
+          It mounts only once the services are here: mounted earlier, around
+          an empty placeholder, it fired at once when the section was already
+          on screen (arriving from the menu's "Services" link), and the cards
+          that arrived after it stayed invisible. */}
+      {!items && <div aria-hidden="true" style={{ minHeight: 600 }} />}
+      {items && (
       <motion.div
         variants={staggerContainer(0.05)}
         initial="hidden"
         whileInView="visible"
         viewport={{ once: true, amount: 0.05 }}
-        style={{ minHeight: items ? undefined : 600 }}
       >
       {groups.map((group, gi) => (
         <div key={group.track?.key ?? `g${gi}`} className={gi > 0 ? 'mt-20' : ''}>
@@ -181,14 +185,13 @@ const Services = () => {
                       {/* Opens the works filtered to this service; hidden when
                           none is published. */}
                       {tab && (
-                        <a
-                          href="#portfolio"
-                          onClick={() => requestPortfolioTab(tab)}
+                        <Link
+                          to={`/projects?type=${tab}`}
                           className="inline-flex items-center min-h-11 text-sm font-medium text-gray-600 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors no-underline"
                         >
                           {lbl.seeWork}
                           <span className="sr-only">: {title}</span>
-                        </a>
+                        </Link>
                       )}
                     </div>
                   </div>
@@ -199,6 +202,7 @@ const Services = () => {
         </div>
       ))}
       </motion.div>
+      )}
       </motion.div>
       </div>
     </section>

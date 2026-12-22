@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { CONTACT_DRAFT_EVENT, takeContactDraft } from '../utils/contactDraft';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Phone, MapPin, CheckCircle2, Clock, Copy, Check, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';
@@ -139,7 +140,8 @@ const Contact = () => {
   const ar = lang === 'ar';
   const t = T[lang];
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  // A work's "I want a similar project" may have started the message.
+  const [form, setForm] = useState(() => ({ name: '', email: '', phone: '', message: takeContactDraft() ?? '' }));
   const [type, setType] = useState('');
   const [errors, setErrors] = useState({});
   const [sendError, setSendError] = useState('');
@@ -154,6 +156,17 @@ const Contact = () => {
   const messageRef = useRef(null);
 
   useEffect(() => { openedAt.current = Date.now(); }, [sent]);
+
+  useEffect(() => {
+    const onDraft = (e) => {
+      takeContactDraft();
+      setSent(false);
+      // Never over what the visitor has typed: the draft only fills an empty message.
+      setForm(f => (f.message.trim() ? f : { ...f, message: e.detail }));
+    };
+    window.addEventListener(CONTACT_DRAFT_EVENT, onDraft);
+    return () => window.removeEventListener(CONTACT_DRAFT_EVENT, onDraft);
+  }, []);
 
   // Project types come from the same list the services section shows.
   useEffect(() => {

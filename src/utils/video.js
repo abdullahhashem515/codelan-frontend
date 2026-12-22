@@ -6,7 +6,33 @@
 // and the embed URL is rebuilt from that id — the stored string is never used
 // as an iframe src, so a crafted link cannot frame an arbitrary page.
 
+import { BOOT } from './boot.js';
+
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+
+// YouTube thumbnails, served from this site. Each one used to be fetched from
+// i.ytimg.com as soon as a video card was on screen — a request to Google
+// before anyone pressed play, which the privacy page says does not happen. The
+// build copies every thumbnail the site uses into /thumbs/ and lists them in
+// the page's embedded data (scripts/seo-build.mjs); a video added since the
+// last build keeps the YouTube address until the next one.
+const YT_THUMB = /^https:\/\/i\.ytimg\.com\/vi\/([A-Za-z0-9_-]{11})\/([a-z]+default)\.jpg$/;
+export const ytThumbFile = (url) => {
+  const m = YT_THUMB.exec(String(url ?? ''));
+  return m ? `${m[1]}-${m[2]}.jpg` : null;
+};
+export const localThumb = (url) => {
+  const file = ytThumbFile(url);
+  return file && Array.isArray(BOOT.thumbs) && BOOT.thumbs.includes(file) ? `/thumbs/${file}` : url;
+};
+
+// For a card: the 480px copy (about 10 KB) instead of the full-size cover
+// (50–100 KB), when this site has both.
+export const cardThumb = (src) => {
+  const m = /^\/thumbs\/([A-Za-z0-9_-]{11})-[a-z]+default\.jpg$/.exec(String(src ?? ''));
+  const hq = m && `${m[1]}-hqdefault.jpg`;
+  return hq && Array.isArray(BOOT.thumbs) && BOOT.thumbs.includes(hq) ? `/thumbs/${hq}` : src;
+};
 const VIMEO_ID = /^\d{6,12}$/;
 
 export const parseVideo = (raw) => {
@@ -31,7 +57,7 @@ export const parseVideo = (raw) => {
       vertical: parts[0] === 'shorts',
       // youtube-nocookie: no YouTube cookies until the visitor presses play.
       embed: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0&modestbranding=1&playsinline=1`,
-      thumb: `https://i.ytimg.com/vi/${yt}/hqdefault.jpg`,
+      thumb: localThumb(`https://i.ytimg.com/vi/${yt}/hqdefault.jpg`),
       watch: `https://www.youtube.com/watch?v=${yt}`,
     };
   }

@@ -14,3 +14,12 @@ export const featuredFields = (p) => ({
   category: p.category ?? '',
   category_en: p.category_en ?? '',
 });
+
+// The works section of the home page: six, one per sector and kind, none of
+// them repeating the first screen's four — an education app, a point-of-sale
+// system, a camera installation, an online store, a production company's site
+// and a 3D motion ad. A government work (the police college lab) is left out
+// until the owner confirms it may be shown. The rest are on /projects.
+// Missing ids (unpublished later) are skipped, and the newest works fill in.
+export const HOME_WORK_IDS = [10, 14, 27, 29, 30, 19];
+export const HOME_WORK_COUNT = 6;

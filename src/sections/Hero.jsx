@@ -279,10 +279,10 @@ const Hero = () => {
           <div className={`w-full mt-10 sm:mt-12 ${enter}`} style={rise(520)}>
             <div className="flex items-center justify-between mb-4 text-sm">
               <h2 className="font-semibold text-slate-300">{t.works}</h2>
-              <a href="#portfolio" className="inline-flex items-center gap-1 min-h-11 text-slate-400 hover:text-white transition-colors duration-200">
+              <Link to="/projects" className="inline-flex items-center gap-1 min-h-11 text-slate-400 hover:text-white transition-colors duration-200">
                 {t.allWorks}
                 <Forward size={14} aria-hidden="true" />
-              </a>
+              </Link>
             </div>
             <ul className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 list-none text-start">
               {featured.map((w) => {
