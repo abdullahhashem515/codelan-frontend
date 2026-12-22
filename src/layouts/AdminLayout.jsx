@@ -43,6 +43,13 @@ const AdminLayout = () => {
   // Unread requests on the sidebar, refreshed on every page change so the
   // count drops as soon as they are handled.
   const [newRequests, setNewRequests] = useState(0);
+
+  // The public business-identity line (index.html, #legal-line) belongs to the
+  // public site, not the dashboard.
+  useEffect(() => {
+    document.body.classList.add('is-admin');
+    return () => document.body.classList.remove('is-admin');
+  }, []);
   useEffect(() => {
     let active = true;
     apiGetDashboardStats()

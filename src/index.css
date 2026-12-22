@@ -95,6 +95,9 @@
 /* The signal circling the hero's main call to action — a packet going round a
    ring, in the logo's blue-to-red. A rotating transform only, so it stays on
    the compositor. */
+/* The business-identity line is for the public site only (see AdminLayout). */
+body.is-admin #legal-line { display: none; }
+
 @keyframes hint-bob {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(5px); }

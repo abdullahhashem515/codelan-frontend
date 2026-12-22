@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion';
 import { useLang } from '../context/LangContext';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
@@ -87,7 +87,11 @@ const fromApi = (s) => ({
 
 const Services = () => {
   const { lang } = useLang();
-  const [items, setItems] = useState(FALLBACK);
+  // null until the API answers: the placeholder list used to render first and
+  // then be swapped for the real one (six cards becoming nine, different
+  // titles), which read as cards appearing late or out of order. The fallback
+  // is now shown only when the request fails or returns nothing.
+  const [items, setItems] = useState(null);
   // Portfolio tabs that have published work — a card links to its examples
   // only when there are some to see.
   const [workTabs, setWorkTabs] = useState(() => new Set());
@@ -104,9 +108,9 @@ const Services = () => {
     apiGetServices()
       .then(res => {
         const active = (res.data ?? []).filter(s => s.is_active !== false && s.is_active !== 0);
-        if (active.length > 0) setItems(active.map(fromApi));
+        setItems(active.length > 0 ? active.map(fromApi) : FALLBACK);
       })
-      .catch(() => {});
+      .catch(() => setItems(FALLBACK));
     apiGetProjects()
       .then(res => setWorkTabs(new Set((res.data ?? [])
         .filter(p => !p.status || p.status === 'active')
@@ -118,7 +122,7 @@ const Services = () => {
   const Arrow = lang === 'ar' ? ArrowLeft : ArrowRight;
   const workTabFor = (srv) => (WORK_TABS_FOR_KIND[artKindFor(srv)] ?? []).find(t => workTabs.has(t));
   const ar = lang === 'ar';
-  const groups = groupServices(items);
+  const groups = items ? groupServices(items) : [];
 
   return (
     <section id="services" ref={sectionRef} className="py-24 px-6 relative z-10 bg-white dark:bg-[#050810]">
@@ -138,13 +142,23 @@ const Services = () => {
         <p className="text-gray-600 dark:text-slate-300 text-lg max-w-2xl mx-auto mb-16 leading-relaxed">{lbl.sub}</p>
       </motion.div>
 
+      {/* One reveal for the whole grid. Each group used to wait for its own
+          scroll trigger (with a -50px margin) and then stagger its cards 0.15s
+          apart, so the last cards of a group appeared over a second after the
+          first and the second group only once scrolled further. The cards now
+          all start together as soon as the grid enters the screen. */}
+      <motion.div
+        variants={staggerContainer(0.05)}
+        initial="hidden"
+        whileInView="visible"
+        viewport={{ once: true, amount: 0.05 }}
+        style={{ minHeight: items ? undefined : 600 }}
+      >
       {groups.map((group, gi) => (
         <div key={group.key ?? `g${gi}`} className={gi > 0 ? 'mt-16' : ''}>
           {group.key && (
             <motion.h3
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-60px' }}
+              variants={fadeUp}
               className="flex items-center gap-4 mb-8 text-sm font-mono uppercase ltr:tracking-[0.18em] text-gray-500 dark:text-slate-400"
             >
               <span className="h-px flex-1 bg-gray-200 dark:bg-white/10" />
@@ -153,10 +167,7 @@ const Services = () => {
             </motion.h3>
           )}
         <motion.div
-          variants={staggerContainer(0.15)}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: '-50px' }}
+          variants={staggerContainer(0.05)}
           className="flex flex-wrap justify-center gap-6"
         >
           {group.items.map((srv, idx) => (
@@ -220,6 +231,7 @@ const Services = () => {
         </motion.div>
         </div>
       ))}
+      </motion.div>
       </motion.div>
       </div>
     </section>
