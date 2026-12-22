@@ -13,6 +13,7 @@ import { Logo } from './Navbar';
 import SectionLink from './SectionLink';
 import { useLenis } from './SmoothScrollProvider';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
+import { waLink, generalText } from '../utils/contactDraft';
 
 const LABELS = {
   ar: {
@@ -67,7 +68,7 @@ const Footer = () => {
   const { pathname } = useLocation();
   const standalone = pathname !== '/';
   const lenis = useLenis();
-  const wa = settings.whatsapp ? `https://wa.me/${String(settings.whatsapp).replace(/\D/g, '')}` : null;
+  const wa = waLink(settings.whatsapp, generalText(ar));
   const WaIcon = SOCIAL_ICONS.whatsapp;
   const toTop = () => (lenis ? lenis.scrollTo(0) : window.scrollTo({ top: 0, behavior: 'smooth' }));
 

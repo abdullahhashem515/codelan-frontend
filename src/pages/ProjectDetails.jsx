@@ -14,7 +14,7 @@ import { WORK_KINDS, kindOf, isCreative, projectLinks } from '../utils/workKinds
 import { EASE_EXPO } from '../utils/motion';
 import { useSettings } from '../context/SettingsContext';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
-import { requestContactDraft, similarProjectText, waLink } from '../utils/contactDraft';
+import { requestContactDraft, similarProjectText, waLink, setPageLine, topicForWorkKind } from '../utils/contactDraft';
 
 // Lazy: keeps the footer out of this page's first load (ProjectDetails in
 // particular ships in the main bundle).
@@ -104,6 +104,14 @@ const ProjectDetails = () => {
       () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:image'); return m; });
   }, [project, ar]);
 
+  // The floating WhatsApp button opens with this work's line while it is open.
+  useEffect(() => {
+    if (!project) return undefined;
+    const name = (isAr) => (isAr ? project.title : (project.titleEn || project.title));
+    setPageLine((isAr) => similarProjectText(name(isAr), isAr));
+    return () => setPageLine(null);
+  }, [project]);
+
   if (loading) return (
     <>
       <Navbar />
@@ -138,7 +146,7 @@ const ProjectDetails = () => {
   const category = ar ? project.category : (project.categoryEn || project.category);
   const images = project.images;
   const links = projectLinks(project, lang);
-  const waHref = waLink(String(settings.whatsapp ?? '').replace(/\D/g, ''), similarProjectText(title, ar));
+  const waHref = waLink(settings.whatsapp, similarProjectText(title, ar));
   const WaIcon = SOCIAL_ICONS.whatsapp;
   const openAt = (i) => { setSlide(i); setFullscreen(true); };
   // What a screen reader hears for each image: the work and its position
@@ -362,7 +370,7 @@ const ProjectDetails = () => {
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
                 to="/#contact"
-                onClick={() => requestContactDraft(similarProjectText(title, ar))}
+                onClick={() => requestContactDraft(similarProjectText(title, ar), topicForWorkKind(kind))}
                 className="inline-flex items-center justify-center gap-2 min-w-[11rem] bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors"
               >
                 {lbl.viaForm}

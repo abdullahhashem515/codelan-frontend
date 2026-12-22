@@ -5,6 +5,7 @@ import { SiWhatsapp } from 'react-icons/si';
 import { useLang } from '../context/LangContext';
 import { useSettings } from '../context/SettingsContext';
 import { getSocialIcon } from '../utils/socialIcons';
+import { waLink, pageText } from '../utils/contactDraft';
 
 const tap = { whileHover: { scale: 1.1 }, whileTap: { scale: 0.9 } };
 
@@ -53,10 +54,17 @@ const ContactFab = () => {
     };
   }, []);
 
-  const activeSocialLinks = settings.socialLinks.filter(l => l.active !== false && l.url);
+  // WhatsApp first, from the settings' number, opening with the line of the
+  // page the visitor is on (a service or a work names itself); then the
+  // social accounts.
+  const wa = waLink(settings.whatsapp, pageText(ar));
+  const activeSocialLinks = [
+    ...(wa ? [{ id: 'wa', platform: 'whatsapp', url: wa }] : []),
+    ...settings.socialLinks.filter(l => l.active !== false && l.url && l.platform !== 'whatsapp'),
+  ];
   if (activeSocialLinks.length === 0) return null;
 
-  const hasWhatsapp = activeSocialLinks.some(l => l.platform === 'whatsapp');
+  const hasWhatsapp = Boolean(wa);
 
   return (
     <motion.div
@@ -85,7 +93,7 @@ const ContactFab = () => {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 16, scale: 0.5 }}
               transition={{ delay: i * 0.05, type: 'spring', stiffness: 340, damping: 22 }}
-              aria-label={link.platform}
+              aria-label={link.platform === 'whatsapp' ? (ar ? 'واتساب' : 'WhatsApp') : link.platform}
               className="w-12 h-12 flex items-center justify-center rounded-full bg-white dark:bg-[#111827] text-gray-700 dark:text-slate-200 shadow-[0_6px_18px_rgba(0,0,0,0.15)] dark:shadow-[0_6px_18px_rgba(0,0,0,0.5)] border border-gray-200 dark:border-white/10"
             >
               <Icon size={20} aria-hidden="true" focusable="false" />

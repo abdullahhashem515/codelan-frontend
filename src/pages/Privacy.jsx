@@ -11,7 +11,7 @@ const Footer = lazyWithRetry(() => import('../components/Footer'));
 // Written from what the site actually does — checked against the code when it
 // was written, not adapted from a template:
 //  • The only personal data collected is what a visitor types into the
-//    contact form: name, email, optional phone, optional project type, message.
+//    contact form: name, email, optional phone, project type, message.
 //  • No cookies are set. The browser keeps three things locally: the chosen
 //    language, light/dark mode, and a cached copy of the public site settings.
 //  • There are no analytics or advertising scripts.
@@ -29,7 +29,7 @@ const CONTENT = {
     sections: [
       ['من نحن', ['كودلانكو شركة تقنية في اليمن تقدّم خدمات البرمجيات والشبكات. هذه السياسة تشرح ما نجمعه عبر هذا الموقع، ولماذا، وكيف تتحكم فيه.']],
       ['ما الذي نجمعه', [
-        'نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع (اختياري)، وتفاصيل رسالتك.',
+        'نجمع فقط ما تكتبه بنفسك في نموذج «تواصل معنا»: الاسم، والبريد الإلكتروني، ورقم الهاتف (اختياري)، ونوع المشروع، وتفاصيل رسالتك.',
         'لا نطلب منك إنشاء حساب، ولا نجمع أي بيانات شخصية أخرى عبر الموقع.',
       ]],
       ['لماذا نجمعه', ['نستخدم هذه البيانات للرد على طلبك والتواصل معك بخصوص مشروعك فقط، ولا نستخدمها لأي غرض آخر.']],
@@ -39,7 +39,7 @@ const CONTENT = {
       ]],
       ['ملفات تعريف الارتباط والتخزين في متصفحك', [
         'لا يستخدم الموقع ملفات تعريف الارتباط (Cookies)، ولا أدوات تتبّع أو إعلانات أو تحليلات.',
-        'يحفظ الموقع في متصفحك ثلاثة أشياء فقط لتحسين تجربتك: اللغة التي اخترتها، والوضع الفاتح أو الداكن، ونسخة من إعدادات الموقع العامة لتسريع التحميل. تبقى هذه في جهازك، ويمكنك حذفها من إعدادات المتصفح في أي وقت.',
+        'يحفظ الموقع في متصفحك ثلاثة أشياء فقط لتحسين تجربتك: اللغة التي اخترتها، والوضع الفاتح أو الداكن، ونسخة من إعدادات الموقع العامة لتسريع التحميل. تبقى هذه في جهازك، ويمكنك حذفها من إعدادات المتصفح في أي وقت.', 'وإن بدأت كتابة طلب في نموذج التواصل ولم ترسله، يبقى ما كتبته في هذه النافذة فقط حتى لا يضيع إن أعدت تحميل الصفحة، ويُحذف عند الإرسال أو عند إغلاق النافذة. لا يصلنا شيء منه قبل أن تضغط «إرسال الطلب».',
       ]],
       ['الروابط الخارجية', ['عند الضغط على رابط واتساب أو حساباتنا على مواقع التواصل، تنتقل إلى تلك الخدمات وتسري عليك سياسات الخصوصية الخاصة بها.']],
       ['الفيديوهات المضمّنة', ['بعض أعمالنا فيديوهات مستضافة على YouTube أو Vimeo. لا يُحمَّل مشغّل الفيديو ولا يتصل متصفحك بتلك الخدمة إلا عندما تضغط زر التشغيل بنفسك؛ عندها تسري سياسة خصوصية الخدمة المشغِّلة. نستخدم وضع YouTube المحسَّن للخصوصية (youtube-nocookie).']],
@@ -55,7 +55,7 @@ const CONTENT = {
     sections: [
       ['Who we are', ['Codelanco is a technology company in Yemen providing software and networking services. This policy explains what this website collects, why, and how you control it.']],
       ['What we collect', [
-        'Only what you type into the "Contact us" form yourself: your name, email address, phone number (optional), project type (optional) and your message.',
+        'Only what you type into the "Contact us" form yourself: your name, email address, phone number (optional), project type and your message.',
         'You do not need an account, and the website collects no other personal data.',
       ]],
       ['Why we collect it', ['We use it only to reply to your request and to contact you about your project — for nothing else.']],
@@ -65,7 +65,7 @@ const CONTENT = {
       ]],
       ['Cookies and storage in your browser', [
         'The website sets no cookies and uses no tracking, advertising or analytics tools.',
-        'It stores three things in your browser to improve your experience: your chosen language, light or dark mode, and a copy of the public site settings so pages load faster. They stay on your device, and you can clear them from your browser settings at any time.',
+        'It stores three things in your browser to improve your experience: your chosen language, light or dark mode, and a copy of the public site settings so pages load faster. They stay on your device, and you can clear them from your browser settings at any time.', 'If you start a request in the contact form and do not send it, what you typed is kept in that browser tab only, so a reload does not lose it; it is removed when you send it or close the tab. None of it reaches us until you press "Send request".',
       ]],
       ['External links', ['When you follow a WhatsApp link or one of our social media accounts, you move to those services and their own privacy policies apply.']],
       ['Embedded videos', ['Some of our work is video hosted on YouTube or Vimeo. The player is not loaded, and your browser does not contact that service, until you press play yourself; from then on that service’s privacy policy applies. We use YouTube’s privacy-enhanced mode (youtube-nocookie).']],

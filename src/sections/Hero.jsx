@@ -11,6 +11,7 @@ import { useReducedMotion } from '../hooks/useMotionPrefs';
 import Counter from '../components/Counter';
 import HeroNetwork from '../components/HeroNetwork';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
+import { waLink, generalText } from '../utils/contactDraft';
 
 // The first screen answers two questions in five seconds: what we make, and
 // for whom. The headline names the work (websites, systems, networks) and the
@@ -136,8 +137,7 @@ const Hero = () => {
   const ar = lang === 'ar';
   const Forward = ar ? ArrowLeft : ArrowRight;
   const WaIcon = SOCIAL_ICONS.whatsapp;
-  const waDigits = String(settings.whatsapp ?? '').replace(/\D/g, '');
-  const waHref = waDigits ? `https://wa.me/${waDigits}` : null;
+  const waHref = waLink(settings.whatsapp, generalText(ar));
 
   // The figures: "completed projects" follows the published works, and "years
   // of experience" (+2 — a small number in the most valuable space) gives way

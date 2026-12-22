@@ -11,6 +11,7 @@ import { TRACKS, SHARED_FAQ, kindForSlug } from '../content/services';
 import { fromApiService, isActiveService, worksFor, workTabFor, workTabsOf } from '../utils/serviceModel';
 import { fromApiProject } from '../utils/project';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
+import { requestContactDraft, serviceText, waLink, setPageLine } from '../utils/contactDraft';
 
 const Footer = lazyWithRetry(() => import('../components/Footer'));
 
@@ -82,6 +83,13 @@ const ServiceDetails = () => {
     setMeta('meta[property="og:description"]', 'content', lead, propMeta('og:description'));
   }, [service, title, lead, ar]);
 
+  // The floating WhatsApp button opens with this service's line while it is open.
+  useEffect(() => {
+    if (!service) return undefined;
+    setPageLine((isAr) => serviceText(isAr ? service.title : (service.titleEn || service.title), isAr));
+    return () => setPageLine(null);
+  }, [service]);
+
   if (!kind || (services && !service)) return (
     <>
       <NoIndex />
@@ -112,7 +120,9 @@ const ServiceDetails = () => {
   const tab = workTabFor(service, workTabsOf(projects));
   const siblings = services.filter(s => s !== service && s.content?.track === c.track);
   const faq = [...c.faq, ...SHARED_FAQ];
-  const waDigits = String(settings.whatsapp ?? '').replace(/\D/g, '');
+  // Both ways in start with this service named, and the form's type chosen.
+  const waHref = waLink(settings.whatsapp, serviceText(title, ar));
+  const toForm = () => requestContactDraft(serviceText(title, ar), c.track);
   const WaIcon = SOCIAL_ICONS.whatsapp;
 
   const h2 = 'text-xl md:text-2xl font-bold text-gray-900 dark:text-white mb-5';
@@ -136,12 +146,12 @@ const ServiceDetails = () => {
             <h1 className="text-3xl md:text-5xl font-bold tracking-tight ltr:leading-tight rtl:leading-[1.45] text-gray-900 dark:text-white mb-4">{title}</h1>
             <p className="text-lg md:text-xl text-gray-700 dark:text-slate-300 leading-relaxed max-w-3xl">{lead}</p>
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Link to="/#contact" className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
+              <Link to="/#contact" onClick={toForm} className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
                 {lbl.start}
                 <Forward size={18} aria-hidden="true" />
               </Link>
-              {waDigits && (
-                <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 min-h-11 text-gray-700 dark:text-slate-300 hover:text-green-600 dark:hover:text-green-400 font-medium no-underline transition-colors">
+              {waHref && (
+                <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 min-h-11 text-gray-700 dark:text-slate-300 hover:text-green-600 dark:hover:text-green-400 font-medium no-underline transition-colors">
                   <WaIcon size={17} aria-hidden="true" className="text-green-500" />
                   {lbl.wa}
                 </a>
@@ -233,12 +243,12 @@ const ServiceDetails = () => {
             <h2 className="text-2xl md:text-3xl font-bold mb-3">{lbl.ctaTitle}</h2>
             <p className="text-slate-300 mb-7 max-w-xl mx-auto leading-relaxed">{lbl.ctaSub}</p>
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
-              <Link to="/#contact" className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
+              <Link to="/#contact" onClick={toForm} className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-6 py-3 rounded-xl font-semibold no-underline transition-colors">
                 {lbl.start}
                 <Forward size={18} aria-hidden="true" />
               </Link>
-              {waDigits && (
-                <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 min-h-11 text-slate-300 hover:text-green-400 font-medium no-underline transition-colors">
+              {waHref && (
+                <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 min-h-11 text-slate-300 hover:text-green-400 font-medium no-underline transition-colors">
                   <WaIcon size={17} aria-hidden="true" className="text-green-500" />
                   {lbl.wa}
                 </a>
