@@ -125,7 +125,10 @@ const withSeo = (html, meta) => {
 const HIDDEN = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);border:0';
 const withContent = (html, inner) => {
   if (!html.includes('<div id="root"></div>')) throw new Error('index.html is missing <div id="root"></div>');
-  return html.replace('<div id="root"></div>', `<div id="root"><div data-prerender style="${HIDDEN}">${inner}</div></div>`);
+  // A function, not a string, as the replacement: in a string, "$'", "$`" and
+  // "$&" in the admin's text would be read as patterns and splice copies of the
+  // page into it.
+  return html.replace('<div id="root"></div>', () => `<div id="root"><div data-prerender style="${HIDDEN}">${inner}</div></div>`);
 };
 
 // Inline **bold** and `code` markers are display formatting; the text is what matters here.
@@ -153,7 +156,7 @@ const homeLink = `<p><a href="/">${BRAND}</a></p>`;
 // script element it sits in.
 const withBoot = (html, data) => {
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
-  return html.replace('</head>', `    <script type="application/json" id="cl-boot">${json}</script>\n  </head>`);
+  return html.replace('</head>', () => `    <script type="application/json" id="cl-boot">${json}</script>\n  </head>`);
 };
 
 // Copies of the YouTube thumbnails the site shows (src/utils/video.js): each
