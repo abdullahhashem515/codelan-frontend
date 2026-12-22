@@ -36,6 +36,8 @@ import path from 'node:path';
 import { deriveExcerpt, parseArticle } from '../src/utils/articleText.js';
 import { fromApiProject } from '../src/utils/project.js';
 import { safeImg } from '../src/utils/safeUrl.js';
+import { kindOf } from '../src/utils/workKinds.js';
+import { FEATURED_IDS, featuredFields } from '../src/utils/featuredIds.js';
 
 export const SITE = 'https://codelanco.com';
 const API = 'https://back-end.codelanco.com/api';
@@ -190,9 +192,15 @@ export const buildSeo = async (outDir) => {
     // projectCount: the hero's "completed projects" figure follows the works
     // actually published, instead of a number typed once in the admin panel
     // (it said +10 while the portfolio showed 24).
-    const projectCount = projects.filter(p => !p.status || p.status === 'active').length;
+    const active = projects.filter(p => !p.status || p.status === 'active');
+    const projectCount = active.length;
+    // "Fields of work": how many kinds of work are published (web, mobile,
+    // motion, networks…), shown in place of the years-of-experience figure.
+    const workKindCount = new Set(active.map(p => kindOf(p.project_type ?? p.type))).size;
+    // The first screen's works, in the owner's order (src/utils/featuredWork.js).
+    const featured = FEATURED_IDS.map(id => active.find(p => p.id === id)).filter(Boolean).map(featuredFields);
     const testimonialCount = Array.isArray(testimonials) ? testimonials.length : undefined;
-    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4), projectCount, testimonialCount });
+    shell = withBoot(shell, { settings, achievements: achievements.slice(0, 4), projectCount, workKindCount, featured, testimonialCount });
     fs.writeFileSync(indexPath, shell);
     report.boot = `settings ${settings ? 'yes' : 'no'}, ${achievements.slice(0, 4).length} figures`;
   }
@@ -202,8 +210,8 @@ export const buildSeo = async (outDir) => {
   const livePosts = posts.filter(p => (!p.status || p.status === 'published') && p.slug && /^[a-z0-9-]+$/i.test(p.slug));
   const liveProjects = projects.filter(p => (!p.status || p.status === 'active') && /^\d+$/.test(String(p.id)));
   const homeInner = [
-    `<h1>${esc(settings?.company_name || BRAND)} — نصنع تجارب رقمية استثنائية</h1>`,
-    settings?.tagline ? `<p>${esc(settings.tagline)}</p>` : '',
+    `<h1>${esc(settings?.company_name || BRAND)} — مواقع وأنظمة وشبكات تشغّل نشاطك</h1>`,
+    '<p>متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.</p>',
     services.length ? `<h2>خدماتنا</h2><ul>${services.filter(x => x.is_active !== false && x.is_active !== 0).map(x => `<li><h3>${esc(x.title)}</h3><p>${esc(x.description)}</p></li>`).join('')}</ul>` : '',
     liveProjects.length ? `<h2>أعمالنا</h2><ul>${liveProjects.map(p => `<li><a href="/projects/${p.id}">${esc(p.title)}</a>${p.description ? ` — ${esc(p.description)}` : ''}</li>`).join('')}</ul>` : '',
     livePosts.length ? `<h2>المدونة</h2><ul>${livePosts.map(p => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a></li>`).join('')}</ul>` : '',

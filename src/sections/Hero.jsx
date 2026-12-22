@@ -1,124 +1,97 @@
 import { useState, useEffect, useRef } from 'react';
-import { motion, useMotionValue, useSpring, useScroll, useTransform, useReducedMotion } from 'framer-motion';
-import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, ArrowDown } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useSettings } from '../context/SettingsContext';
 import { apiGetAchievements, apiGetProjects } from '../services/api';
 import { BOOT } from '../utils/boot';
+import { kindOf } from '../utils/workKinds';
+import { FEATURED_IDS, FEATURED_THUMBS, featuredFields } from '../utils/featuredWork';
+import { useReducedMotion } from '../hooks/useMotionPrefs';
 import Counter from '../components/Counter';
-import Text3DFlip from '../components/Text3DFlip';
 import HeroNetwork from '../components/HeroNetwork';
 import { SOCIAL_ICONS } from '../utils/socialIcons';
-import { EASE_EXPO, staggerContainer } from '../utils/motion';
 
+// The first screen answers two questions in five seconds: what we make, and
+// for whom. The headline names the work (websites, systems, networks) and the
+// outcome for the visitor's business; the subline lists the concrete things
+// and where the team is. Proof follows on the same screen: the real figures,
+// and four real works partly in view.
+//
+// No framer-motion on this screen: its 44KB used to be part of the bundle
+// every visit downloads before the first paint. Entrances are CSS keyframes
+// (index.css: hero-rise, rise-in), the exit is a scroll-driven animation
+// (hero-exit, hero-veil), and the headline and subline never start invisible,
+// so the browser counts them as painted from the first frame.
 const LABELS = {
   ar: {
-    headlinePre: 'نصنع ',
-    headlineHighlight: 'تجارب رقمية استثنائية',
-    headlinePost: '',
-    sub: 'هندسة برمجية دقيقة — من واجهة المستخدم حتى الخادم السحابي.',
-    btnPrimary: 'حدّثنا عن فكرتك',
-    btnSecondary: 'تصفّح أعمالنا',
+    headline: ['مواقع وأنظمة وشبكات', 'تشغّل نشاطك'],
+    sub: 'متاجر وتطبيقات وأنظمة إدارة، وشبكات وكاميرات وبدالات — فريق واحد من المكلا يخدم اليمن والخليج.',
+    btnPrimary: 'ابدأ مشروعك',
+    btnSecondary: 'شاهد أعمالنا',
     waLine: 'أو راسلنا مباشرة على واتساب',
-    scroll: 'تصفّح',
+    works: 'من أعمالنا',
+    allWorks: 'كل الأعمال',
+    kinds: 'مجالات عمل',
   },
   en: {
-    headlinePre: 'We create ',
-    headlineHighlight: 'exceptional digital experiences',
-    headlinePost: '',
-    sub: 'Precise software engineering — from the user interface to the cloud server.',
-    btnPrimary: 'Tell us your idea',
+    headline: ['Websites, systems and networks', 'that run your business'],
+    sub: 'Online stores, apps and management systems, plus networks, CCTV and phone systems — one team in Mukalla, serving Yemen and the Gulf.',
+    btnPrimary: 'Start your project',
     btnSecondary: 'See our work',
     waLine: 'or message us on WhatsApp',
-    scroll: 'Scroll',
+    works: 'Recent work',
+    allWorks: 'All work',
+    kinds: 'Fields of work',
   },
 };
 
-// The hero is dark in both themes on purpose. Every other section is white or
-// near-white, so a dark opening gives the page the contrast it was missing and
-// makes the first light section land as a deliberate release rather than more
-// of the same. It also lets the brand glows actually register — on the old
-// white background they were invisible.
+// The hero is dark in both themes on purpose: every other section is white or
+// near-white, so a dark opening gives the page contrast and lets the brand
+// glows register.
 const HERO_BG = '#050810';
-// Mirrors theme.brand['blue-light'] — see tailwind.config.js for why the brand
-// blue itself cannot be used here. Kept as a constant too because the orbit
-// dots set it through an inline style.
+// Mirrors theme.brand['blue-light'] (tailwind.config.js).
 const HIGHLIGHT = '#1a7fff';
 
 // Stat columns by how many figures there are (Tailwind needs literal classes).
 const STAT_COLS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-2 md:grid-cols-4' };
 
-// زر مغناطيسي: ينجذب بلطف نحو مؤشر الماوس. اللمعة المتحركة التي كانت فيه حلّ
-// محلها شعاع الإطار (انظر الزر الرئيسي أدناه).
-const MagneticButton = ({ children, href, className }) => {
-  const ref = useRef(null);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const springX = useSpring(x, { stiffness: 150, damping: 15, mass: 0.5 });
-  const springY = useSpring(y, { stiffness: 150, damping: 15, mass: 0.5 });
+// Which saved figure is which. The admin panel stores free-text titles.
+const isProjectsFigure = (a) => /مشروع|مشاريع/.test(a.title ?? '') || /project/i.test(a.title_en ?? '');
+const isYearsFigure = (a) => /خبرة|سنوات|سنة/.test(a.title ?? '') || /year|experience/i.test(a.title_en ?? '');
 
-  const handleMouseMove = (e) => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    x.set((e.clientX - rect.left - rect.width / 2) * 0.25);
-    y.set((e.clientY - rect.top - rect.height / 2) * 0.25);
+// Published works, reduced to what the first screen needs.
+const summarize = (list) => {
+  const active = (list ?? []).filter(p => !p.status || p.status === 'active');
+  return {
+    projectCount: active.length,
+    workKindCount: new Set(active.map(p => kindOf(p.project_type ?? p.type))).size,
+    featured: FEATURED_IDS.map(id => active.find(p => p.id === id)).filter(Boolean).map(featuredFields),
   };
-  const handleMouseLeave = () => { x.set(0); y.set(0); };
-
-  return (
-    <motion.a
-      ref={ref}
-      href={href}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{ x: springX, y: springY }}
-      whileTap={{ scale: 0.97 }}
-      className={className}
-    >
-      {children}
-    </motion.a>
-  );
 };
+
+const fromBoot = () => ({
+  projectCount: Number.isInteger(BOOT.projectCount) ? BOOT.projectCount : null,
+  workKindCount: Number.isInteger(BOOT.workKindCount) ? BOOT.workKindCount : null,
+  featured: Array.isArray(BOOT.featured) ? BOOT.featured : [],
+});
+
+// A staggered CSS entrance: the delay is all that differs between items.
+const rise = (ms) => ({ animationDelay: `${ms}ms` });
 
 const Hero = () => {
   const { lang } = useLang();
   const settings = useSettings();
-  // The figures embedded at build time (utils/boot) are shown from the first
-  // paint; the live list replaces them when it arrives.
+  const reduceMotion = useReducedMotion();
+  // Figures and works embedded at build time (utils/boot) are drawn from the
+  // first paint; the live API replaces them when it answers.
   const [apiAchievements, setApiAchievements] = useState(() => (Array.isArray(BOOT.achievements) ? BOOT.achievements.slice(0, 4) : []));
-  // Published works, counted. The "completed projects" figure is a number typed
-  // once in the admin panel and went stale (it said +10 beside 24 works); it now
-  // follows the portfolio. Embedded at build time, refreshed from the same
-  // shared projects request the services and portfolio sections make anyway.
-  const [projectCount, setProjectCount] = useState(() => (Number.isInteger(BOOT.projectCount) ? BOOT.projectCount : null));
+  const [work, setWork] = useState(fromBoot);
   const sectionRef = useRef(null);
 
-  // انتقال مرتبط بالتمرير — المحتوى يتلاشى ويصغر ويرتفع تدريجياً وهو يغادر
-  // أعلى الشاشة، فيتزامن اختفاؤه مع ظهور القسم التالي.
-  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ['start start', 'end start'] });
-  const exitOpacity = useTransform(scrollYProgress, [0.55, 1], [1, 0]);
-  const exitScale = useTransform(scrollYProgress, [0.55, 1], [1, 0.92]);
-  const exitY = useTransform(scrollYProgress, [0.55, 1], [0, -80]);
-  const scrollHintOpacity = useTransform(scrollYProgress, [0, 0.12], [1, 0]);
-
-  // الانتقال الأساسي قطعٌ فوري بلا تمرير (useHeroSlide في Home). هذا التثبيت
-  // والستارة احتياطٌ لمن يسحب شريط التمرير بالفأرة — وهو ما لا يُنتج حدث عجلة
-  // يلتقطه القطع — فيرى القسم التالي ينزلق فوق الهيرو بدل أن يتمرّر الاثنان معاً.
-  //
-  // شرطان يجب ألا ينكسرا:
-  //  • لا overflow-x:hidden على أي سلف — يجعله حاوية تمرير فتموت sticky. غُيّر
-  //    إلى clip في index.css و App.jsx.
-  //  • لا transform على هذا العنصر — يُزيح موضع التثبيت. ولهذا لا يوجد parallax
-  //    هنا: التثبيت نفسه هو الأثر.
-  const veil = useTransform(scrollYProgress, [0.25, 1], [0, 0.6]);
-
-  // احترام تفضيل تقليل الحركة: التحويلات تُلغى ويبقى التلاشي فقط.
-  const reduceMotion = useReducedMotion();
-
-  // موضع التثبيت. sticky top:0 على عنصر أطول من الشاشة يُبقيه ملتصقاً من
-  // أعلاه، فينزلق القسم التالي فوق نصفه السفلي ولا يُرى أبداً — وهذا ما أخفى
-  // الإحصائيات على الجوال. حين يكون الهيرو أطول من الشاشة يُثبَّت من أسفله
-  // (top سالب بمقدار الفرق)، فيُقرأ كاملاً ثم يُغطّى.
+  // Sticky from its bottom when taller than the screen (the works strip makes
+  // it so on most screens), so it is read in full and then covered by the next
+  // section sliding over it. Not sticky with reduced motion.
   const [stickTop, setStickTop] = useState(0);
   useEffect(() => {
     const el = sectionRef.current;
@@ -134,22 +107,21 @@ const Hero = () => {
   useEffect(() => {
     apiGetAchievements()
       .then(res => {
-        // الأرقام الحقيقية فقط، بترتيب لوحة التحكم. لا بدائل مخترعة — إن لم
-        // توجد إنجازات لا يظهر الشريط أصلاً.
+        // Real figures only, in admin order. No invented fallbacks — with no
+        // achievements the row does not show at all.
         const next = (res.data ?? []).slice(0, 4);
-        // Same figures as the embedded copy → keep the state as is, no re-render.
         setApiAchievements(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       })
       .catch(() => {});
   }, []);
 
   // At idle, so it never competes with the first paint. The request is shared
-  // (api.js), so the sections below reuse it instead of sending their own.
+  // (api.js) with the services and portfolio sections, which make it anyway.
   useEffect(() => {
     const run = () => apiGetProjects()
       .then(res => {
-        const n = (res.data ?? []).filter(p => !p.status || p.status === 'active').length;
-        if (n > 0) setProjectCount(n);
+        const next = summarize(res.data);
+        if (next.projectCount > 0) setWork(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       })
       .catch(() => {});
     if (window.requestIdleCallback) {
@@ -160,23 +132,31 @@ const Hero = () => {
     return () => window.clearTimeout(t);
   }, []);
 
-  const current = LABELS[lang];
+  const t = LABELS[lang];
   const ar = lang === 'ar';
   const Forward = ar ? ArrowLeft : ArrowRight;
   const WaIcon = SOCIAL_ICONS.whatsapp;
   const waDigits = String(settings.whatsapp ?? '').replace(/\D/g, '');
   const waHref = waDigits ? `https://wa.me/${waDigits}` : null;
 
-  const sub = ar
-    ? (settings.taglineAr || current.sub)
-    : (settings.taglineEn || current.sub);
+  // The figures: "completed projects" follows the published works, and "years
+  // of experience" (+2 — a small number in the most valuable space) gives way
+  // to the number of fields of work, the owner's choice. Both counted from the
+  // portfolio itself, so they can never contradict it.
+  const stats = apiAchievements.map(a => {
+    if (isYearsFigure(a) && work.workKindCount) return { num: String(work.workKindCount), suffix: '', label: t.kinds };
+    return {
+      num: String(isProjectsFigure(a) && work.projectCount ? work.projectCount : (a.value ?? '')),
+      suffix: a.unit ?? '',
+      label: ar ? (a.title ?? '') : (a.title_en || a.title || ''),
+    };
+  });
 
-  const isProjectsFigure = (a) => /مشروع|مشاريع/.test(a.title ?? '') || /project/i.test(a.title_en ?? '');
-  const stats = apiAchievements.map(a => ({
-    num:    String(isProjectsFigure(a) && projectCount ? projectCount : (a.value ?? '')),
-    suffix: a.unit ?? '',
-    label:  ar ? (a.title ?? '') : (a.title_en ?? a.title ?? ''),
-  }));
+  const featured = work.featured.filter(w => FEATURED_THUMBS[w.id]);
+
+  // Entrance classes: off entirely with reduced motion.
+  const enter = reduceMotion ? '' : 'animate-[rise-in_600ms_cubic-bezier(0.16,1,0.3,1)_both]';
+  const enterText = reduceMotion ? '' : 'animate-[hero-rise_700ms_cubic-bezier(0.16,1,0.3,1)_both]';
 
   return (
     <section
@@ -184,83 +164,49 @@ const Hero = () => {
       data-header="dark"
       ref={sectionRef}
       dir={ar ? 'rtl' : 'ltr'}
-      className={`${reduceMotion ? 'relative' : 'sticky'} z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-24 pb-10 sm:pt-28 sm:pb-16 [@media(min-height:800px)]:py-28`}
+      className={`${reduceMotion ? 'relative' : 'sticky'} z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-28 pb-10 [@media(min-height:800px)]:pt-32`}
       style={{ backgroundColor: HERO_BG, top: stickTop }}
     >
-      {/* ستارة تُعتِم الهيرو وهو ينحسر، فلا يبقى لامعاً خلف القسم القادم */}
-      <motion.div
-        aria-hidden="true"
-        className="absolute inset-0 z-30 pointer-events-none bg-black"
-        style={{ opacity: veil }}
-      />
-      {/* ── الخلفية ─────────────────────────────────────────────────────── */}
+      {/* A veil that darkens the hero as it recedes under the next section. */}
+      <div aria-hidden="true" className="hero-veil absolute inset-0 z-30 pointer-events-none bg-black opacity-0" />
 
-      {/* كوكبة شبكة: عُقد وروابط وحزم بيانات تسري، تميل مع المؤشر. تحلّ محل
-          شبكة المربعات الثابتة والتوهّجين الضبابيين — نفس مقدار الحركة، لكنها
-          تقول "برمجيات وشبكات" بلغة رسوم الخدمات والمنهجية. */}
+      {/* Background: a network of nodes and packets (paused off screen, with
+          reduced motion and on weak devices), a wide light behind the headline,
+          and a touch of the brand red. */}
       <HeroNetwork />
-
-      {/* ضوء كشّاف واسع خلف العنوان — المصدر البصري الرئيسي للقسم */}
       <div
         aria-hidden="true"
         className="absolute inset-x-0 top-0 h-[70%] pointer-events-none"
         style={{ background: 'radial-gradient(ellipse 60% 100% at 50% 0%, rgba(26,127,255,0.18), transparent 70%)' }}
       />
-
-      {/* لمسة أحمر العلامة — ثابتة. التوهّجان السابقان كانا ضبابية 130px تتحرك
-          باستمرار، وهي أثقل ما كان يُرسم على الجوال. */}
       <div
         aria-hidden="true"
         className="absolute inset-0 pointer-events-none"
         style={{ background: 'radial-gradient(ellipse 35% 30% at 85% 88%, rgba(220,27,28,0.10), transparent 70%)' }}
       />
 
-      {/* ── المحتوى ─────────────────────────────────────────────────────── */}
-      <motion.div
-        style={{ opacity: exitOpacity, scale: exitScale, y: exitY }}
-        className="relative z-20 w-full max-w-5xl mx-auto flex flex-col items-center text-center"
-      >
-        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.3] tracking-tight text-white px-2 pt-2 mb-7 [@media(min-height:800px)]:mb-9">
-          <Text3DFlip
-            delay={0.1}
-            staggerDuration={0.07}
-            rotateDirection="top"
-            parts={[
-              { text: current.headlinePre },
-              { text: current.headlineHighlight, className: 'text-brand-blue-light', style: { color: HIGHLIGHT } },
-              { text: current.headlinePost },
-            ]}
-          />
+      <div className="hero-exit relative z-20 w-full max-w-5xl mx-auto flex flex-col items-center text-center">
+        <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold leading-[1.4] tracking-tight text-white px-2 mb-6 [@media(min-height:800px)]:mb-8">
+          <span className={`block ${enterText}`}>{t.headline[0]}</span>
+          <span className={`block ${enterText}`} style={{ ...rise(90), color: HIGHLIGHT }}>{t.headline[1]}</span>
         </h1>
 
-        {/* Slides in without fading from zero: this paragraph is the page's
-            largest text block, and a browser does not count an element as
-            painted while its opacity is 0 — the fade alone delayed the page's
-            "largest content" moment by more than a second on a phone. */}
-        <motion.p
-          initial={{ opacity: 0.4, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.25, ease: EASE_EXPO }}
-          className="text-lg md:text-xl text-slate-300/90 max-w-[38rem] leading-relaxed mb-10 [@media(min-height:800px)]:mb-12"
+        <p
+          className={`text-base sm:text-lg md:text-xl text-slate-300 max-w-[40rem] leading-relaxed mb-9 [@media(min-height:800px)]:mb-11 ${enterText}`}
+          style={rise(180)}
         >
-          {sub}
-        </motion.p>
+          {t.sub}
+        </p>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.35, ease: EASE_EXPO }}
-          className="flex flex-wrap items-center justify-center gap-5"
-        >
-          {/* الزر الرئيسي: شعاع بلون الشعار (أزرق ← أحمر) يدور حول إطاره، كحزمة
-              بيانات على حلقة — نفس الحزم التي تسري في شبكة الخلفية. الإطار
-              هو الحلقة: غلاف بحشوة 1.5px، يدور خلفه تدرّج مخروطي، ويغطي الداخل
-              لونٌ معتم فلا يظهر من الدوران إلا حافته. */}
+        <div className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-3 ${enter}`} style={rise(260)}>
+          {/* Primary: a beam in the logo's blue-to-red circling its frame, like
+              a packet on a ring. The frame is a 1.5px wrapper with a rotating
+              conic gradient behind an opaque inner pill. */}
           <div className="relative">
             <span aria-hidden="true" className="absolute -inset-3 rounded-full bg-[#1a7fff]/20 blur-2xl -z-10" />
-            <MagneticButton
+            <a
               href="#contact"
-              className="group relative isolate inline-flex rounded-full p-[1.5px] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a7fff] focus-visible:ring-offset-4 focus-visible:ring-offset-[#050810]"
+              className="group relative isolate inline-flex rounded-full p-[1.5px] overflow-hidden transition-transform duration-200 active:scale-[0.97] motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a7fff] focus-visible:ring-offset-4 focus-visible:ring-offset-[#050810]"
             >
               <span aria-hidden="true" className="absolute inset-0 rounded-full bg-white/15" />
               <span
@@ -268,93 +214,107 @@ const Hero = () => {
                 className="absolute left-1/2 top-1/2 w-[300%] aspect-square -translate-x-1/2 -translate-y-1/2 animate-[beam-spin_3.2s_linear_infinite] motion-reduce:animate-none"
                 style={{ background: 'conic-gradient(from 0deg, transparent 0 60%, rgba(26,127,255,0.9) 76%, #DC1B1C 90%, transparent 100%)' }}
               />
-              <span className="relative inline-flex items-center gap-3 rounded-full bg-[#0b1220] group-hover:bg-[#0f1a30] transition-colors duration-300 ps-7 pe-2 py-2 text-white font-semibold text-base">
-                {current.btnPrimary}
-                <span className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-[#1a7fff] to-[#0158B0] shadow-[0_6px_18px_rgba(26,127,255,0.45)] transition-transform duration-300 ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1">
+              <span className="relative inline-flex items-center gap-3 rounded-full bg-[#0b1220] group-hover:bg-[#0f1a30] transition-colors duration-200 ps-7 pe-2 py-2 text-white font-semibold text-base">
+                {t.btnPrimary}
+                <span className="w-10 h-10 rounded-full flex items-center justify-center bg-gradient-to-br from-[#1a7fff] to-[#0158B0] shadow-[0_6px_18px_rgba(26,127,255,0.45)] transition-transform duration-200 ltr:group-hover:translate-x-1 rtl:group-hover:-translate-x-1">
                   <Forward size={18} aria-hidden="true" />
                 </span>
               </span>
-            </MagneticButton>
+            </a>
           </div>
 
-          {/* الثانوي رابط نصي هادئ لا زر ثانٍ: زرّان متساويا الوزن يتنافسان على
-              العين، والرئيسي يجب أن يكون واضحاً. خط سفلي يُرسم عند المرور. */}
+          {/* Secondary is a quiet text link, not a second button: two buttons of
+              equal weight compete for the eye. */}
           <a
             href="#portfolio"
-            className="group inline-flex items-center gap-2 px-2 py-3 text-slate-300 hover:text-white font-medium text-base transition-colors no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md"
+            className="group inline-flex items-center gap-2 px-2 py-3 min-h-11 text-slate-300 hover:text-white font-medium text-base transition-colors duration-200 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md"
           >
             <span className="relative">
-              {current.btnSecondary}
+              {t.btnSecondary}
               <span aria-hidden="true" className="absolute -bottom-1 inset-x-0 h-px bg-white/25" />
-              <span aria-hidden="true" className="absolute -bottom-1 inset-x-0 h-px bg-white scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ltr:origin-left rtl:origin-right" />
+              <span aria-hidden="true" className="absolute -bottom-1 inset-x-0 h-px bg-white scale-x-0 group-hover:scale-x-100 transition-transform duration-200 ltr:origin-left rtl:origin-right" />
             </span>
-            <ArrowDown size={16} aria-hidden="true" className="transition-transform duration-300 group-hover:translate-y-0.5" />
+            <ArrowDown size={16} aria-hidden="true" className="transition-transform duration-200 group-hover:translate-y-0.5" />
           </a>
-        </motion.div>
+        </div>
 
-        {/* أقصر طريق لمن لا يريد نموذجاً: واتساب، من أول شاشة. */}
+        {/* The shortest path for anyone who does not want a form. */}
         {waHref && (
-          <motion.a
+          <a
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.6, delay: 0.6 }}
-            className="mt-5 inline-flex items-center gap-2 text-sm text-slate-400 hover:text-green-400 transition-colors"
+            className={`mt-3 inline-flex items-center gap-2 min-h-11 text-sm text-slate-400 hover:text-green-400 transition-colors duration-200 ${enter}`}
+            style={rise(340)}
           >
             <WaIcon size={15} aria-hidden="true" className="text-green-500" />
-            {current.waLine}
-          </motion.a>
+            {t.waLine}
+          </a>
         )}
 
-        {/* الأرقام الحقيقية — تختفي كلياً إن لم توجد */}
+        {/* The real figures — the row does not show without any. */}
         {stats.length > 0 && (
-          <motion.div
-            initial="hidden"
-            animate="visible"
-            variants={staggerContainer(0.12, 0.9)}
-            // الأعمدة على عدد الأرقام: كانت شبكة بعمودين دائماً، فثلاثة أرقام
-            // تترك الثالث وحده في صف ثانٍ أبعد عن الشاشة على الجوال.
-            className={`w-full max-w-3xl mx-auto grid ${STAT_COLS[stats.length] ?? 'grid-cols-2 md:grid-cols-4'} gap-y-6 gap-x-3 mt-8 pt-6 sm:mt-12 sm:pt-8 [@media(min-height:800px)]:mt-20 [@media(min-height:800px)]:pt-10 border-t border-white/10`}
+          <div
+            className={`w-full max-w-3xl mx-auto grid ${STAT_COLS[stats.length] ?? 'grid-cols-2 md:grid-cols-4'} gap-y-6 gap-x-3 mt-8 pt-6 sm:mt-10 sm:pt-8 border-t border-white/10 ${enter}`}
+            style={rise(420)}
           >
             {stats.map((stat, idx) => {
               const numValue = parseFloat(stat.num);
               return (
-                <motion.div
-                  key={idx}
-                  variants={{
-                    hidden: { opacity: 0, y: 24 },
-                    visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: EASE_EXPO } },
-                  }}
-                  className="text-center"
-                >
-                  <div className="text-2xl sm:text-3xl md:text-4xl font-bold text-white font-mono">
+                <div key={idx} className="text-center">
+                  <div className="text-2xl sm:text-3xl md:text-4xl font-bold text-white font-mono" dir="ltr">
                     {Number.isNaN(numValue) ? stat.num : <Counter to={numValue} />}
                     <span style={{ color: HIGHLIGHT }}>{stat.suffix}</span>
                   </div>
                   <div className="text-xs md:text-sm text-slate-400 mt-1.5 sm:mt-2 leading-snug">{stat.label}</div>
-                </motion.div>
+                </div>
               );
             })}
-          </motion.div>
+          </div>
         )}
-      </motion.div>
 
-      {/* مؤشر التمرير — يختفي فور أن يبدأ الزائر بالنزول */}
-      <motion.a
-        href="#services"
-        aria-label={current.scroll}
-        style={{ opacity: scrollHintOpacity }}
-        className="absolute bottom-8 inset-x-0 mx-auto w-fit hidden sm:flex flex-col items-center gap-1.5 text-white/55 hover:text-white/85 transition-colors no-underline z-20"
-      >
-        <span className="text-[11px] rtl:text-xs ltr:tracking-[0.2em] uppercase font-mono">{current.scroll}</span>
-        {/* CSS, not a framer-motion loop: a JS animation that never ends kept the
-            main thread working on every frame for as long as the hero was open. */}
-        <span className="inline-block animate-[hint-bob_1.8s_ease-in-out_infinite] motion-reduce:animate-none">
-          <ArrowDown size={16} aria-hidden="true" />
-        </span>
-      </motion.a>
+        {/* Proof on the first screen: four real works, partly in view, each
+            opening its own page. */}
+        {featured.length > 0 && (
+          <div className={`w-full mt-10 sm:mt-12 ${enter}`} style={rise(520)}>
+            <div className="flex items-center justify-between mb-4 text-sm">
+              <h2 className="font-semibold text-slate-300">{t.works}</h2>
+              <a href="#portfolio" className="inline-flex items-center gap-1 min-h-11 text-slate-400 hover:text-white transition-colors duration-200">
+                {t.allWorks}
+                <Forward size={14} aria-hidden="true" />
+              </a>
+            </div>
+            <ul className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 list-none text-start">
+              {featured.map((w) => {
+                const title = ar ? w.title : (w.title_en || w.title);
+                const category = ar ? w.category : (w.category_en || w.category);
+                return (
+                  <li key={w.id}>
+                    <Link
+                      to={`/projects/${w.id}`}
+                      className="group block rounded-xl overflow-hidden border border-white/10 bg-white/[0.03] hover:border-white/25 transition-[border-color,transform] duration-200 hover:-translate-y-1 motion-reduce:transform-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a7fff]"
+                    >
+                      <img
+                        src={FEATURED_THUMBS[w.id]}
+                        alt=""
+                        width="640"
+                        height="400"
+                        loading="lazy"
+                        decoding="async"
+                        className="block w-full h-auto aspect-[16/10] object-cover object-top bg-[#0d1428]"
+                      />
+                      <span className="block p-3">
+                        <span className="block text-sm font-semibold text-white leading-snug line-clamp-2">{title}</span>
+                        {category && <span className="block mt-1 text-xs text-slate-400 line-clamp-1">{category}</span>}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </div>
     </section>
   );
 };

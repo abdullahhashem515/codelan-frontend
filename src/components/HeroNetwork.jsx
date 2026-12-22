@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, useMotionValue, useSpring, useTransform, useInView, useReducedMotion } from 'framer-motion';
+import { useInView, useReducedMotion, isLowEndDevice } from '../hooks/useMotionPrefs';
 
 // The hero's background: a network constellation — nodes, the links between
 // them, and packets travelling those links — drifting a little with the
@@ -111,9 +111,12 @@ const HeroNetwork = () => {
   const ref = useRef(null);
   const inView = useInView(ref);
   const reduce = useReducedMotion();
-  const on = inView && !reduce;
+  // Paused off screen and with reduced motion; on weak devices (few cores,
+  // little memory, Save-Data) the drawing stays but nothing loops.
+  const [lite] = useState(isLowEndDevice);
+  const on = inView && !reduce && !lite;
 
-  const [portrait, setPortrait] = useState(() => window.matchMedia('(max-aspect-ratio: 4/5)').matches);
+  const [portrait, setPortrait] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-aspect-ratio: 4/5)').matches);
   useEffect(() => {
     const mq = window.matchMedia('(max-aspect-ratio: 4/5)');
     const onChange = () => setPortrait(mq.matches);
@@ -143,25 +146,28 @@ const HeroNetwork = () => {
     return () => ro.disconnect();
   }, [W, H]);
 
-  // Pointer parallax: the network drifts toward the cursor, the dust half as
-  // much. Only with a fine pointer — on touch there is no hover to follow.
-  const mx = useMotionValue(0);
-  const my = useMotionValue(0);
-  const sx = useSpring(mx, { stiffness: 60, damping: 20 });
-  const sy = useSpring(my, { stiffness: 60, damping: 20 });
-  // Dust travels 40% as far — the gap between the two is what reads as depth.
-  const dx = useTransform(sx, v => v * 0.4);
-  const dy = useTransform(sy, v => v * 0.4);
-
+  // Pointer parallax: the network drifts toward the cursor, the dust 40% as
+  // far — the gap between the two is what reads as depth. Only with a fine
+  // pointer (on touch there is no hover to follow). The offset is written to
+  // two CSS variables, at most once a frame; the layers ease toward it with a
+  // transform transition, so no React render and no JS animation loop.
   useEffect(() => {
-    if (reduce || !window.matchMedia('(pointer: fine)').matches) return undefined;
+    const el = ref.current;
+    if (!el || reduce || lite || !window.matchMedia('(pointer: fine)').matches) return undefined;
+    let raf = 0, px = 0, py = 0;
+    const apply = () => { raf = 0; el.style.setProperty('--hn-x', `${px}px`); el.style.setProperty('--hn-y', `${py}px`); };
     const move = (e) => {
-      mx.set((e.clientX / window.innerWidth - 0.5) * 36);
-      my.set((e.clientY / window.innerHeight - 0.5) * 24);
+      px = Math.round((e.clientX / window.innerWidth - 0.5) * 36);
+      py = Math.round((e.clientY / window.innerHeight - 0.5) * 24);
+      if (!raf) raf = window.requestAnimationFrame(apply);
     };
     window.addEventListener('pointermove', move, { passive: true });
-    return () => window.removeEventListener('pointermove', move);
-  }, [reduce, mx, my]);
+    return () => { window.removeEventListener('pointermove', move); if (raf) window.cancelAnimationFrame(raf); };
+  }, [reduce, lite]);
+  const drift = (k) => ({
+    transform: `translate(calc(var(--hn-x, 0px) * ${k}), calc(var(--hn-y, 0px) * ${k}))`,
+    transition: 'transform 900ms cubic-bezier(0.16, 1, 0.3, 1)',
+  });
 
   return (
     <div ref={ref} aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden" style={{ contain: 'strict' }}>
@@ -172,14 +178,14 @@ const HeroNetwork = () => {
           style={{ width: W, height: H, transformOrigin: '0 0', transform: `translate(${fit.x}px, ${fit.y}px) scale(${fit.s})` }}
         >
           {/* Far layer */}
-          <motion.div className="absolute inset-0" style={{ x: dx, y: dy }}>
+          <div className="absolute inset-0" style={drift(0.4)}>
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block">
               {L.dust.map((d, i) => <circle key={i} cx={d.x} cy={d.y} r="1" fill="#94a3b8" opacity={d.o} />)}
             </svg>
-          </motion.div>
+          </div>
 
           {/* Network */}
-          <motion.div className="absolute inset-0" style={{ x: sx, y: sy }}>
+          <div className="absolute inset-0" style={drift(1)}>
             <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block">
               {L.edges.map((e, i) => (
                 <path key={i} d={L.line(e)} stroke="rgba(26,127,255,0.22)" strokeWidth="1" fill="none" />
@@ -217,7 +223,7 @@ const HeroNetwork = () => {
                 }}
               />
             ))}
-          </motion.div>
+          </div>
         </div>
       )}
 

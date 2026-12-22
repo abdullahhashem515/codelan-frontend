@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useInView, useReducedMotion } from 'framer-motion';
+import { useInView, useReducedMotion } from '../hooks/useMotionPrefs';
 
 // Count-up animation that starts once the element scrolls into view.
 //
@@ -9,7 +9,7 @@ import { useInView, useReducedMotion } from 'framer-motion';
 // after the page appeared, exactly when it should be answering the first tap.
 const Counter = ({ to, suffix = '', duration = 2000 }) => {
   const ref = useRef(null);
-  const isInView = useInView(ref, { once: true, margin: '-50px' });
+  const isInView = useInView(ref, { once: true, rootMargin: '-50px' });
   const reduceMotion = useReducedMotion();
 
   useEffect(() => {

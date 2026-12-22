@@ -1,5 +1,4 @@
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
 import { Sun, Moon } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 
@@ -42,17 +41,16 @@ const AnimatedThemeToggler = ({ className = '', iconSize = 17, label = '' }) => 
   };
 
   return (
-    <motion.button
+    <button
       ref={buttonRef}
+      type="button"
       onClick={handleClick}
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.9 }}
       title={label}
       aria-label={label}
-      className={className}
+      className={`${className} transition-[color,background-color,transform] duration-200 hover:scale-105 active:scale-90 motion-reduce:transform-none`}
     >
-      {theme === 'dark' ? <Sun size={iconSize} /> : <Moon size={iconSize} />}
-    </motion.button>
+      {theme === 'dark' ? <Sun size={iconSize} aria-hidden="true" /> : <Moon size={iconSize} aria-hidden="true" />}
+    </button>
   );
 };
 

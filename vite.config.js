@@ -24,7 +24,12 @@ const WIN_SEP = String.fromCharCode(92) // literal backslash, kept out of a rege
 // Icons can be one chunk only because iconMap no longer imports the whole
 // lucide library (see utils/iconRegistry.js) — before that, "all icons" was
 // a 740 KB file.
-const APP_CORE = /\/src\/(context|hooks|services)\/|\/src\/utils\/(?!icon(Map|Registry|Choices)|fieldImages)|\/src\/components\/(TiltCard|SectionLink|NoIndex)\.jsx|\/src\/components\/illustrations\/(artKit|Anim|ArtStage)\./
+const APP_CORE = /\/src\/(context|hooks|services)\/|\/src\/utils\/(?!icon(Map|Registry|Choices)|fieldImages|featuredWork)|\/src\/components\/(SectionLink|NoIndex)\.jsx/
+// The shared pieces that animate with framer-motion, grouped apart from
+// app-core: app-core is part of the first screen, and these in it made the
+// whole library load before the first paint. This group loads with the
+// sections that use it.
+const MOTION_KIT = /\/src\/components\/TiltCard\.jsx|\/src\/components\/illustrations\/(artKit|Anim|ArtStage)\./
 
 const norm = (id) => id.split(WIN_SEP).join('/')
 const nm = (pkgs) => {
@@ -47,6 +52,7 @@ const CHUNK_GROUPS = {
     // it. (Dropping the group entirely broke chunk order at runtime.)
     { name: 'vendor-icons',  priority: 30, test: (id) => /\/node_modules\/(lucide-react\/dist\/esm\/(Icon|context|createLucideIcon|defaultAttributes|shared\/)|react-icons\/lib\/)/.test(norm(id)) },
     { name: 'app-core',      priority: 10, test: (id) => APP_CORE.test(norm(id)) },
+    { name: 'motion-kit',    priority: 10, test: (id) => MOTION_KIT.test(norm(id)) },
   ],
 }
 

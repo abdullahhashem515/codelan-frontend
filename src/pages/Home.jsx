@@ -15,10 +15,15 @@ const Testimonials  = lazyWithRetry(() => import('../sections/Testimonials'));
 const Blog          = lazyWithRetry(() => import('../sections/Blog'));
 const Contact       = lazyWithRetry(() => import('../sections/Contact'));
 const FieldGallery  = lazyWithRetry(() => import('../sections/FieldGallery'));
-const Footer        = lazyWithRetry(() => import('../components/Footer'));
+const Footer        = lazyWithRetry(withMotion(() => import('../components/Footer')));
+// The section wrapper animates with framer-motion, so it loads with the
+// sections (below the fold) rather than with the first screen. It carries the
+// MotionConfig that every section inside it animates under (utils/withMotion).
+const loadSectionTransition = withMotion(() => import('../components/SectionTransition'));
+const SectionTransition = lazyWithRetry(loadSectionTransition);
 
 import DeferredSection from '../components/DeferredSection';
-import SectionTransition from '../components/SectionTransition';
+import { withMotion } from '../utils/withMotion';
 import { FIELD_IMAGES } from '../utils/fieldImages';
 import { BOOT } from '../utils/boot';
 import { useHeroSlide } from '../hooks/useHeroSlide';
@@ -69,7 +74,10 @@ const Home = () => {
   // The first section's code, fetched while the browser is idle, so that
   // mounting it on the first scroll does not wait on the network.
   useEffect(() => {
-    const fetchAhead = () => { loadServices().catch(() => {}); };
+    const fetchAhead = () => {
+      loadServices().catch(() => {});
+      loadSectionTransition().catch(() => {});
+    };
     if (window.requestIdleCallback) {
       const h = window.requestIdleCallback(fetchAhead, { timeout: 4000 });
       return () => window.cancelIdleCallback(h);
@@ -107,9 +115,11 @@ const Home = () => {
           <DeferredSection key={id} id={id} minHeight={minHeight} untilScroll={untilScroll}>
             {/* depth ascends so each section passes under the next one, and
                 each gets its own entrance — see SectionTransition. */}
-            <SectionTransition depth={idx + 1} variant={transition} dir={ar ? 'rtl' : 'ltr'}>
-              <Suspense fallback={<SectionFallback minHeight={minHeight} />}><Component /></Suspense>
-            </SectionTransition>
+            <Suspense fallback={<SectionFallback minHeight={minHeight} />}>
+              <SectionTransition depth={idx + 1} variant={transition} dir={ar ? 'rtl' : 'ltr'}>
+                <Suspense fallback={<SectionFallback minHeight={minHeight} />}><Component /></Suspense>
+              </SectionTransition>
+            </Suspense>
           </DeferredSection>
         ))}
       </main>

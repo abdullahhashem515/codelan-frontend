@@ -1,21 +1,24 @@
 // src/App.jsx
-import { Suspense } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion, MotionConfig } from 'framer-motion';
 import { useAuth } from './context/AuthContext';
 import { useLang } from './context/LangContext';
 import ScrollToTop from './components/ScrollToTop';
 import SmoothScrollProvider from './components/SmoothScrollProvider';
 import BrandedLoader from './components/BrandedLoader';
-import ContactFab from './components/ContactFab';
+import { withMotion } from './utils/withMotion';
+
+// The floating contact button animates with framer-motion; it loads after the
+// first paint instead of holding it up.
+const ContactFab = lazyWithRetry(withMotion(() => import('./components/ContactFab')));
 
 // Public pages — the home page eager (first thing users see). The project page
 // was eager too, so every home visit downloaded and parsed it (with its gallery
 // and video player) before the first paint; it now loads when opened, and is
 // fetched ahead at idle so opening a work stays instant (see below).
 import Home from './pages/Home';
-const loadProjectDetails = () => import('./pages/ProjectDetails');
+const loadProjectDetails = withMotion(() => import('./pages/ProjectDetails'));
 const ProjectDetails = lazyWithRetry(loadProjectDetails);
 if (typeof window !== 'undefined') {
   const ahead = () => { loadProjectDetails().catch(() => {}); };
@@ -23,13 +26,14 @@ if (typeof window !== 'undefined') {
   else window.setTimeout(ahead, 5000);
 }
 // Lazy: the article body renderer is only needed once a visitor opens a post.
-const ArticleDetails = lazyWithRetry(() => import('./pages/ArticleDetails'));
-const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
-const NotFound = lazyWithRetry(() => import('./pages/NotFound'));
+const ArticleDetails = lazyWithRetry(withMotion(() => import('./pages/ArticleDetails')));
+const Privacy = lazyWithRetry(withMotion(() => import('./pages/Privacy')));
+const NotFound = lazyWithRetry(withMotion(() => import('./pages/NotFound')));
 
 // Admin pages — lazy loaded (not needed on public site)
-const Login           = lazyWithRetry(() => import('./pages/admin/Login'));
-const AdminLayout     = lazyWithRetry(() => import('./layouts/AdminLayout'));
+// The admin pages render inside AdminLayout, so its MotionConfig covers them.
+const Login           = lazyWithRetry(withMotion(() => import('./pages/admin/Login')));
+const AdminLayout     = lazyWithRetry(withMotion(() => import('./layouts/AdminLayout')));
 const Dashboard       = lazyWithRetry(() => import('./pages/admin/Dashboard'));
 const ManageServices  = lazyWithRetry(() => import('./pages/admin/ManageServices'));
 const ManageProjects  = lazyWithRetry(() => import('./pages/admin/ManageProjects'));
@@ -49,16 +53,22 @@ const ProtectedRoute = ({ children }) => {
 };
 
 // Fade/slide transition wrapper for public pages only — admin keeps instant swaps.
-const PageTransition = ({ children }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 12 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, y: -12 }}
-    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-  >
-    {children}
-  </motion.div>
-);
+// A CSS entrance (index.css: page-in), replayed on every route change because
+// the Routes below are keyed by path. There is no exit animation any more: it
+// needed framer-motion's AnimatePresence on the first screen, and it delayed
+// every navigation by its own length.
+// Not on the first page of a visit: there the page is already arriving, and
+// starting it at opacity 0 only delayed its first meaningful paint.
+let hasNavigated = false;
+const PageTransition = ({ children }) => {
+  const [animate] = useState(() => hasNavigated);
+  useEffect(() => { hasNavigated = true; }, []);
+  return (
+    <div className={animate ? 'animate-[page-in_250ms_cubic-bezier(0.16,1,0.3,1)_both] motion-reduce:animate-none' : undefined}>
+      {children}
+    </div>
+  );
+};
 
 // Dedicated Routes for the public marketing site so page transitions never
 // touch admin routing (which relies on AdminLayout staying mounted across
@@ -67,7 +77,7 @@ const PublicSite = () => {
   const location = useLocation();
   return (
     <>
-      <AnimatePresence mode="wait">
+      <>
         <Routes location={location} key={location.pathname}>
           <Route path="/" element={<PageTransition><Home /></PageTransition>} />
           <Route path="/projects/:id" element={
@@ -99,8 +109,8 @@ const PublicSite = () => {
             </PageTransition>
           } />
         </Routes>
-      </AnimatePresence>
-      <ContactFab />
+      </>
+      <Suspense fallback={null}><ContactFab /></Suspense>
     </>
   );
 };
@@ -112,7 +122,6 @@ function App() {
     <BrowserRouter>
       <SmoothScrollProvider>
         <ScrollToTop />
-        <MotionConfig reducedMotion="user">
           <div className={`min-h-screen bg-white dark:bg-[#050810] text-gray-900 dark:text-slate-100 ${lang === 'ar' ? 'font-arabic' : 'font-english'} text-start selection:bg-blue-500/30 overflow-x-clip`}>
             <Routes>
 
@@ -150,7 +159,6 @@ function App() {
 
             </Routes>
           </div>
-        </MotionConfig>
       </SmoothScrollProvider>
     </BrowserRouter>
   );
