@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from '../components/LocalLink';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useLang } from '../context/LangContext';

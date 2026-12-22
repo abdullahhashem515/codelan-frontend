@@ -1,14 +1,14 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { isAdminPath, langOfPath } from '../utils/locale';
 
-// The public site's language comes from its address (utils/locale): /en/… is
-// English, the rest Arabic. The dashboard keeps the language it last used.
+// The public site's language comes from its address (utils/locale): /ar/… is
+// Arabic, the rest English. The dashboard keeps the language it last used.
 const initialLang = () => {
   try {
     const p = window.location.pathname;
     if (isAdminPath(p)) return localStorage.getItem('lang') || 'ar';
     return langOfPath(p);
-  } catch { return 'ar'; }
+  } catch { return 'en'; }
 };
 
 try {

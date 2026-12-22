@@ -1,6 +1,6 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useParams } from 'react-router-dom';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from '../components/LocalLink';
 import { ArrowLeft, ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';

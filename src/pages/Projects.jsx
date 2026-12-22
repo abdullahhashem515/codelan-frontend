@@ -1,6 +1,6 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'react-router-dom';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from '../components/LocalLink';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight } from 'lucide-react';

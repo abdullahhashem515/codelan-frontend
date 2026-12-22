@@ -1,5 +1,5 @@
 import { useState } from 'react';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from './LocalLink';
 import { Play } from 'lucide-react';
 import TiltCard from './TiltCard';

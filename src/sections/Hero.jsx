@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from '../components/LocalLink';
 import { ArrowLeft, ArrowRight, ArrowDown } from 'lucide-react';
 import { useLang } from '../context/LangContext';

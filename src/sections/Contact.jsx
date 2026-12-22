@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-// Links in the current language (/en/… on the English site).
+// Links in the current language (/ar/… on the Arabic site).
 import Link from '../components/LocalLink';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Phone, MapPin, CheckCircle2, Clock, Copy, Check, ArrowLeft, ArrowRight, Loader2 } from 'lucide-react';

@@ -100,11 +100,11 @@ const seoBlock = ({ title, description, url, image, type = 'website', published,
   `<title>${esc(title)}</title>`,
   `<meta name="description" content="${esc(description)}" />`,
   `<link rel="canonical" href="${esc(url)}" />`,
-  // Each language names the other, and Arabic is the default for everyone else.
+  // Each language names the other, and English is the default for everyone else.
   ...(alternates ? [
     `<link rel="alternate" hreflang="ar" href="${esc(alternates.ar)}" />`,
     `<link rel="alternate" hreflang="en" href="${esc(alternates.en)}" />`,
-    `<link rel="alternate" hreflang="x-default" href="${esc(alternates.ar)}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${esc(alternates.en)}" />`,
   ] : []),
   `<meta property="og:type" content="${type}" />`,
   `<meta property="og:site_name" content="${lang === 'en' ? 'Codelanco' : BRAND}" />`,
@@ -155,7 +155,6 @@ const bodyHtml = (rawBody) => parseArticle(rawBody).map((b) => {
 }).join('');
 
 const paragraphs = (text) => String(text ?? '').split(/\n+/).map(t => t.trim()).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('');
-const homeLink = `<p><a href="/">${BRAND}</a></p>`;
 
 // The public settings and the hero's figures, embedded as a JSON data block
 // (see src/utils/boot.js): the hero then paints in its final shape instead of
@@ -247,21 +246,23 @@ export const buildSeo = async (outDir) => {
   }
 
   // ── Pages, in both languages ───────────────────────────────────────────────
-  // Arabic at the root, English under /en (src/utils/locale.js). Every page
+  // English at the root, Arabic under /ar (src/utils/locale.js). Every page
   // names its other-language twin (hreflang), and so does the sitemap.
-  const shellAr = shell;
-  const shellEn = shell.replace('<html lang="ar" dir="rtl">', '<html lang="en" dir="ltr">');
+  // index.html itself is English; the Arabic pages swap its <html> attributes.
+  const shellEn = shell;
+  const shellAr = shell.replace('<html lang="en" dir="ltr">', '<html lang="ar" dir="rtl">');
+  if (shellAr === shellEn) throw new Error('index.html must open with <html lang="en" dir="ltr">');
   const BRAND_EN = settings?.company_name_en || 'Codelanco';
   const brandOf = (lang) => (lang === 'en' ? BRAND_EN : BRAND);
-  const at = (lang, p) => (lang === 'en' ? (p === '/' ? '/en' : `/en${p}`) : p);
+  const at = (lang, p) => (lang === 'ar' ? (p === '/' ? '/ar' : `/ar${p}`) : p);
   const abs = (lang, p) => `${SITE}${at(lang, p)}`;
   const fileFor = (lang, p) => {
     const rel = p === '/' ? 'index' : p.slice(1);
-    return path.join(outDir, ...(lang === 'en' ? (p === '/' ? ['en'] : ['en', ...rel.split('/')]) : rel.split('/'))) + '.html';
+    return path.join(outDir, ...(lang === 'ar' ? (p === '/' ? ['ar'] : ['ar', ...rel.split('/')]) : rel.split('/'))) + '.html';
   };
   // p: the page's Arabic path; page(lang) returns { meta, inner } for it.
   const emit = (p, page, sitemap) => {
-    for (const lang of ['ar', 'en']) {
+    for (const lang of ['en', 'ar']) {
       const { meta, inner } = page(lang);
       const file = fileFor(lang, p);
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -311,7 +312,7 @@ export const buildSeo = async (outDir) => {
     if (!p.slug || !/^[a-z0-9-]+$/i.test(p.slug)) continue; // only safe, path-like slugs become files
     const url = `${SITE}/blog/${p.slug}`;
     fs.mkdirSync(blogDir, { recursive: true });
-    const articleInner = `<article><h1>${esc(p.title)}</h1>${p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}${bodyHtml(p.content)}</article>${homeLink}`;
+    const articleInner = `<article><h1>${esc(p.title)}</h1>${p.excerpt ? `<p>${esc(p.excerpt)}</p>` : ''}${bodyHtml(p.content)}</article>${homeLinkIn('ar')}`;
     fs.writeFileSync(path.join(blogDir, `${p.slug}.html`), withContent(withSeo(shellAr, {
       title: `${clip(p.title, 70)} | ${BRAND}`,
       description: clip(deriveExcerpt(p.excerpt, p.content), 200),
@@ -332,7 +333,7 @@ export const buildSeo = async (outDir) => {
           author: { '@id': `${SITE}/#organization` },
           publisher: { '@type': 'Organization', '@id': `${SITE}/#organization`, name: BRAND, logo: { '@type': 'ImageObject', url: `${SITE}/logo.png` } },
         },
-        breadcrumb([[BRAND, `${SITE}/`], [clip(p.title, 70), url]]),
+        breadcrumb([[BRAND, `${SITE}/ar`], [clip(p.title, 70), url]]),
       ],
     }), articleInner));
     urls.push({ loc: url, lastmod: day(p.updated_at || p.created_at), priority: '0.5', changefreq: 'yearly' });
@@ -442,7 +443,7 @@ export const buildSeo = async (outDir) => {
   }), { priority: '0.2', changefreq: 'yearly' });
 
   const alt = (u) => (u.alternates
-    ? `\n    <xhtml:link rel="alternate" hreflang="ar" href="${esc(u.alternates.ar)}" />\n    <xhtml:link rel="alternate" hreflang="en" href="${esc(u.alternates.en)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(u.alternates.ar)}" />`
+    ? `\n    <xhtml:link rel="alternate" hreflang="ar" href="${esc(u.alternates.ar)}" />\n    <xhtml:link rel="alternate" hreflang="en" href="${esc(u.alternates.en)}" />\n    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(u.alternates.en)}" />`
     : '');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">

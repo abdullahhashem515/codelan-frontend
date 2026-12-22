@@ -99,9 +99,9 @@ const PublicSite = () => {
     <>
       <>
         <Routes location={location} key={location.pathname}>
-          {/* Every public page twice: Arabic at the root, English under /en
+          {/* Every public page twice: English at the root, Arabic under /ar
               (utils/locale). The language follows the address. */}
-          {['', '/en'].map((pre) => [
+          {['', '/ar'].map((pre) => [
             <Route key={`${pre}home`} path={pre || '/'} element={<PageTransition><Home /></PageTransition>} />,
             <Route key={`${pre}project`} path={`${pre}/projects/:id`} element={lazyPage(<ProjectDetails />)} />,
             <Route key={`${pre}privacy`} path={`${pre}/privacy`} element={lazyPage(<Privacy />)} />,
