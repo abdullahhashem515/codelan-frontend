@@ -66,7 +66,7 @@ const Footer = () => {
   const { pathname } = useLocation();
   const standalone = pathname !== '/';
   const lenis = useLenis();
-  const wa = settings.whatsapp ? `https://wa.me/${String(settings.whatsapp).replace(/D/g, '')}` : null;
+  const wa = settings.whatsapp ? `https://wa.me/${String(settings.whatsapp).replace(/\D/g, '')}` : null;
   const WaIcon = SOCIAL_ICONS.whatsapp;
   const toTop = () => (lenis ? lenis.scrollTo(0) : window.scrollTo({ top: 0, behavior: 'smooth' }));
 

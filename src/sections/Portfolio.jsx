@@ -335,7 +335,9 @@ const WorkCard = ({ project, ar, lbl, open }) => {
         <div className="mb-3">
           <KindBadge type={project.type} label={kindLabel(project, ar)} />
         </div>
-        <h3 className="text-xl font-bold text-white mb-3 line-clamp-1">{title}</h3>
+        {/* Two lines, not one: the business name and what it is ("Waseet Media —
+            wedding & event photography") was being cut to "Waseet Media — wed…". */}
+        <h3 className="text-xl font-bold text-white mb-3 line-clamp-2 leading-snug">{title}</h3>
         <p className="text-slate-400 text-sm leading-relaxed mb-6 line-clamp-3">{desc}</p>
         {kind === 'social' && project.results.length > 0
           ? <Results results={project.results} ar={ar} limit={2} />

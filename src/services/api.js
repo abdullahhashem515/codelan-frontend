@@ -28,8 +28,14 @@ const toLogin = () => {
   if (!window.location.pathname.startsWith('/admin/login')) window.location.assign('/admin/login');
 };
 
-function buildHeaders(auth) {
-  const h = { 'Accept': 'application/json', 'Content-Type': 'application/json' };
+// Content-Type only when there is a body. On a GET it is a non-"simple" header,
+// so the browser sent a CORS preflight (OPTIONS) to back-end.codelanco.com
+// before every public read — measured at ~590ms each on the home page, a full
+// extra round trip before settings, achievements, projects... could start.
+// Accept: application/json is CORS-safelisted and costs nothing.
+function buildHeaders(auth, hasBody = false) {
+  const h = { 'Accept': 'application/json' };
+  if (hasBody) h['Content-Type'] = 'application/json';
   if (auth) {
     const token = getToken();
     if (token) h['Authorization'] = `Bearer ${token}`;
@@ -58,7 +64,7 @@ async function req(method, path, body = null, auth = false) {
   // server will refuse.
   if (auth && !getToken()) { toLogin(); throw { message: 'Session expired' }; }
 
-  const opts = { method, headers: buildHeaders(auth) };
+  const opts = { method, headers: buildHeaders(auth, body !== null) };
   if (body !== null) opts.body = JSON.stringify(body);
   const { res, json } = await send(`${BASE_URL}${path}`, opts);
 

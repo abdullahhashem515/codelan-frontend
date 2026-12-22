@@ -215,11 +215,15 @@ const Methodology = () => {
                 {/* Mobile / tablet: segments + the active step's text */}
                 <div className="lg:hidden mt-5">
                   <div className="flex gap-1.5 mb-4" aria-hidden="true">
-                    {steps.map((_, i) => (
+                    {steps.map((s, i) => (
                       <button
                         key={i}
                         type="button"
                         tabIndex={-1}
+                        // Mouse shortcut only (tabIndex -1: the steps themselves
+                        // are the keyboard path), but a screen reader still
+                        // lists it, and used to announce a nameless "button".
+                        aria-label={`${lbl.step} ${i + 1} ${lbl.of} ${steps.length}: ${tt(s)}`}
                         onClick={() => goTo(i)}
                         className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= active ? 'bg-blue-600' : 'bg-gray-300 dark:bg-white/10'}`}
                       />

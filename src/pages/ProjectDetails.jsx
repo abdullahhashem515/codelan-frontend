@@ -21,12 +21,12 @@ const LABELS = {
   ar: {
     back: 'كل الأعمال', loading: 'جاري التحميل...', notFound: 'لم نعثر على هذا العمل',
     notFoundSub: 'ربما حُذف أو تغيّر رابطه.', tech: 'التقنيات المستخدمة',
-    expand: 'عرض بملء الشاشة', tools: 'الأدوات المستخدمة', equipment: 'المعدات والتقنيات', results: 'النتائج', feed: 'من الحساب', stills: 'لقطات من العمل',
+    expand: 'عرض بملء الشاشة', shot: 'صورة', tools: 'الأدوات المستخدمة', equipment: 'المعدات والتقنيات', results: 'النتائج', feed: 'من الحساب', stills: 'لقطات من العمل',
   },
   en: {
     back: 'All work', loading: 'Loading...', notFound: 'We could not find this work',
     notFoundSub: 'It may have been removed, or its link changed.', tech: 'Built with',
-    expand: 'View full screen', tools: 'Tools used', equipment: 'Equipment & technology', results: 'Results', feed: 'From the account', stills: 'Stills',
+    expand: 'View full screen', shot: 'Image', tools: 'Tools used', equipment: 'Equipment & technology', results: 'Results', feed: 'From the account', stills: 'Stills',
   },
 };
 
@@ -131,6 +131,9 @@ const ProjectDetails = () => {
   const images = project.images;
   const links = projectLinks(project, lang);
   const openAt = (i) => { setSlide(i); setFullscreen(true); };
+  // What a screen reader hears for each image: the work and its position
+  // ("Waseet Media — image 2 of 5"), not an unnamed graphic.
+  const shotAlt = (i) => `${title} — ${lbl.shot} ${i + 1} ${ar ? 'من' : 'of'} ${images.length}`;
 
   // Creative work is shown as itself rather than in the software slider:
   //  • design — every piece at its own proportions (a masonry of posters);
@@ -141,7 +144,7 @@ const ProjectDetails = () => {
       {list.map((src, i) => (
         <button key={src} type="button" onClick={() => openAt(images.indexOf(src))} aria-label={lbl.expand}
           className="group relative block w-full mb-4 break-inside-avoid rounded-xl overflow-hidden border border-gray-200 dark:border-white/10 cursor-zoom-in bg-gray-100 dark:bg-[#0a0f1e]">
-          <img src={src} alt="" loading={i < 3 ? 'eager' : 'lazy'} decoding="async" className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]" />
+          <img src={src} alt={shotAlt(images.indexOf(src))} loading={i < 3 ? 'eager' : 'lazy'} decoding="async" className="w-full h-auto block transition-transform duration-500 group-hover:scale-[1.02]" />
         </button>
       ))}
     </div>
@@ -185,7 +188,7 @@ const ProjectDetails = () => {
                 {images.map((src, i) => (
                   <button key={src} type="button" onClick={() => openAt(i)} aria-label={lbl.expand}
                     className="group relative aspect-square overflow-hidden rounded-md sm:rounded-lg cursor-zoom-in bg-gray-100 dark:bg-[#0a0f1e]">
-                    <img src={src} alt="" loading={i < 6 ? 'eager' : 'lazy'} decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    <img src={src} alt={shotAlt(i)} loading={i < 6 ? 'eager' : 'lazy'} decoding="async" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   </button>
                 ))}
               </div>
@@ -250,7 +253,7 @@ const ProjectDetails = () => {
                   <motion.img
                     key={images[slide]}
                     src={images[slide]}
-                    alt=""
+                    alt={shotAlt(slide)}
                     fetchPriority="high"
                     decoding="async"
                     initial={{ opacity: 0 }}
@@ -273,6 +276,7 @@ const ProjectDetails = () => {
                       type="button"
                       onClick={() => setSlide(i)}
                       aria-current={i === slide}
+                      aria-label={shotAlt(i)}
                       className={`w-20 h-16 rounded-lg overflow-hidden border-2 transition-colors ${i === slide ? 'border-blue-500' : 'border-transparent hover:border-gray-300 dark:hover:border-white/20'}`}
                     >
                       <img src={src} alt="" loading="lazy" decoding="async" className="w-full h-full object-cover" />

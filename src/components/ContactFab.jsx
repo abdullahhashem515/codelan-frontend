@@ -66,6 +66,10 @@ const ContactFab = () => {
       transition={{ duration: 0.25 }}
       style={{ pointerEvents: overContact ? 'none' : 'auto' }}
       aria-hidden={overContact || undefined}
+      // inert as well: aria-hidden alone left the hidden button reachable with
+      // Tab — focus landing on something invisible that a screen reader is told
+      // does not exist.
+      inert={overContact || undefined}
     >
       <AnimatePresence>
         {open && activeSocialLinks.map((link, i) => {

@@ -3,7 +3,7 @@ import { motion, useMotionValue, useSpring, useScroll, useTransform, useReducedM
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { useLang } from '../context/LangContext';
 import { useSettings } from '../context/SettingsContext';
-import { apiGetAchievements } from '../services/api';
+import { apiGetAchievements, apiGetProjects } from '../services/api';
 import { BOOT } from '../utils/boot';
 import Counter from '../components/Counter';
 import Text3DFlip from '../components/Text3DFlip';
@@ -86,6 +86,11 @@ const Hero = () => {
   // The figures embedded at build time (utils/boot) are shown from the first
   // paint; the live list replaces them when it arrives.
   const [apiAchievements, setApiAchievements] = useState(() => (Array.isArray(BOOT.achievements) ? BOOT.achievements.slice(0, 4) : []));
+  // Published works, counted. The "completed projects" figure is a number typed
+  // once in the admin panel and went stale (it said +10 beside 24 works); it now
+  // follows the portfolio. Embedded at build time, refreshed from the same
+  // shared projects request the services and portfolio sections make anyway.
+  const [projectCount, setProjectCount] = useState(() => (Number.isInteger(BOOT.projectCount) ? BOOT.projectCount : null));
   const sectionRef = useRef(null);
 
   // انتقال مرتبط بالتمرير — المحتوى يتلاشى ويصغر ويرتفع تدريجياً وهو يغادر
@@ -138,6 +143,23 @@ const Hero = () => {
       .catch(() => {});
   }, []);
 
+  // At idle, so it never competes with the first paint. The request is shared
+  // (api.js), so the sections below reuse it instead of sending their own.
+  useEffect(() => {
+    const run = () => apiGetProjects()
+      .then(res => {
+        const n = (res.data ?? []).filter(p => !p.status || p.status === 'active').length;
+        if (n > 0) setProjectCount(n);
+      })
+      .catch(() => {});
+    if (window.requestIdleCallback) {
+      const h = window.requestIdleCallback(run, { timeout: 5000 });
+      return () => window.cancelIdleCallback(h);
+    }
+    const t = window.setTimeout(run, 3000);
+    return () => window.clearTimeout(t);
+  }, []);
+
   const current = LABELS[lang];
   const ar = lang === 'ar';
   const Forward = ar ? ArrowLeft : ArrowRight;
@@ -149,8 +171,9 @@ const Hero = () => {
     ? (settings.taglineAr || current.sub)
     : (settings.taglineEn || current.sub);
 
+  const isProjectsFigure = (a) => /مشروع|مشاريع/.test(a.title ?? '') || /project/i.test(a.title_en ?? '');
   const stats = apiAchievements.map(a => ({
-    num:    String(a.value ?? ''),
+    num:    String(isProjectsFigure(a) && projectCount ? projectCount : (a.value ?? '')),
     suffix: a.unit ?? '',
     label:  ar ? (a.title ?? '') : (a.title_en ?? a.title ?? ''),
   }));
@@ -161,7 +184,7 @@ const Hero = () => {
       data-header="dark"
       ref={sectionRef}
       dir={ar ? 'rtl' : 'ltr'}
-      className={`${reduceMotion ? 'relative' : 'sticky'} z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-24 pb-10 sm:py-20 [@media(min-height:800px)]:py-28`}
+      className={`${reduceMotion ? 'relative' : 'sticky'} z-0 min-h-svh flex flex-col items-center justify-center overflow-hidden px-6 pt-24 pb-10 sm:pt-28 sm:pb-16 [@media(min-height:800px)]:py-28`}
       style={{ backgroundColor: HERO_BG, top: stickTop }}
     >
       {/* ستارة تُعتِم الهيرو وهو ينحسر، فلا يبقى لامعاً خلف القسم القادم */}
