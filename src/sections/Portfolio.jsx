@@ -73,6 +73,7 @@ const Portfolio = () => {
           transition={{ duration: 0.5 }}
           className="text-center flex flex-col items-center mb-12"
         >
+          <span className="sec-index mb-3 !text-[#1a7fff]">02 — {lang === 'ar' ? 'الأعمال' : 'Work'}</span>
           <h2 className="text-3xl md:text-5xl font-bold mb-4 tracking-tight text-white">{lbl.title}</h2>
           <p className="text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">{lbl.sub}</p>
         </motion.div>

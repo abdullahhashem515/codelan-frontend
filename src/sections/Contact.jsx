@@ -404,7 +404,7 @@ const Contact = () => {
           transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-5 lg:sticky lg:top-28"
         >
-          <span className="font-mono text-xs uppercase ltr:tracking-[0.2em] text-blue-600 dark:text-blue-400">{t.eyebrow}</span>
+          <span className="sec-index">05 — {t.eyebrow}</span>
           <h2 className="mt-3 text-3xl md:text-5xl font-bold tracking-tight ltr:leading-tight rtl:leading-[1.4]">{t.title}</h2>
           <p className="mt-4 text-gray-600 dark:text-slate-300 leading-relaxed">{t.sub}</p>
           {/* Proof at the moment of decision, counted from the published works

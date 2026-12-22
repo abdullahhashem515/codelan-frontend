@@ -15,6 +15,7 @@ const loadServices  = withMotion(() => import('../sections/Services'));
 const Services      = lazyWithRetry(loadServices);
 const Portfolio     = lazyWithRetry(withMotion(() => import('../sections/Portfolio')));
 const Methodology   = lazyWithRetry(() => import('../sections/Methodology'));
+const Architecture  = lazyWithRetry(() => import('../sections/Architecture'));
 const Testimonials  = lazyWithRetry(withMotion(() => import('../sections/Testimonials')));
 const Contact       = lazyWithRetry(withMotion(() => import('../sections/Contact')));
 const FieldGallery  = lazyWithRetry(withMotion(() => import('../sections/FieldGallery')));
@@ -34,6 +35,7 @@ const SectionFallback = ({ minHeight = 0 }) => <div style={{ minHeight }} aria-h
 const SECTIONS = [
   { id: 'services',     minHeight: 900,  Component: Services,     untilScroll: true },
   { id: 'portfolio',    minHeight: 1000, Component: Portfolio    },
+  { id: 'architecture', minHeight: 900,  Component: Architecture },
   { id: 'methodology',  minHeight: 520,  Component: Methodology  },
   // Only on the page once photos exist in src/assets/field/ — an empty
   // placeholder would otherwise reserve 900px of nothing.

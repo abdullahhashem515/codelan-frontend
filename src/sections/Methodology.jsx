@@ -49,7 +49,7 @@ const Methodology = () => {
     <section id="methodology" className="py-24 bg-gray-50 dark:bg-[#0a0f1e] border-t border-gray-200 dark:border-white/5 relative z-10">
       <div className="max-w-7xl mx-auto px-6">
         <div className="max-w-2xl mb-14">
-          <span className="text-sm font-semibold text-[#0158B0] dark:text-[#1a7fff]">{lbl.eyebrow}</span>
+          <span className="sec-index">04 — {lbl.eyebrow}</span>
           <h2 className="mt-2 text-3xl md:text-4xl font-bold text-gray-900 dark:text-white ltr:leading-tight rtl:leading-[1.4]">{lbl.title}</h2>
           <p className="mt-4 text-gray-600 dark:text-slate-300 text-lg leading-relaxed">{lbl.sub}</p>
         </div>

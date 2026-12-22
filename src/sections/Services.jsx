@@ -82,6 +82,7 @@ const Services = () => {
         transition={{ duration: 0.5 }}
         className="text-center flex flex-col items-center"
       >
+        <span className="sec-index mb-3">01 — {lang === 'ar' ? 'الخدمات' : 'Services'}</span>
         <h2 className="text-3xl md:text-5xl font-bold mb-4 tracking-tight">{lbl.title}</h2>
         <p className="text-gray-600 dark:text-slate-300 text-lg max-w-2xl mx-auto mb-16 leading-relaxed">{lbl.sub}</p>
       </motion.div>

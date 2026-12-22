@@ -152,6 +152,7 @@ const Hero = () => {
       {/* Background: a quiet network of nodes (paused off screen, with reduced
           motion and on weak devices) and one soft light behind the headline.
           Both follow the theme. */}
+      <div aria-hidden="true" className="eng-grid absolute inset-0 pointer-events-none" />
       <HeroNetwork />
       <div
         aria-hidden="true"
